@@ -33,7 +33,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from percfba import randomize as rz  # noqa: E402
 
-OUT = ROOT / "random_structure_iML1515.npz"   # repo root, like the other caches
+OUT = ROOT / "data" / "random_structure_iML1515.npz"
 MODEL_URL = ("https://raw.githubusercontent.com/SysBioChalmers/ecModels/main/"
              "eciML1515/model/iML1515.xml")
 RAND_SEED, LAYOUT_SEED, LAYOUT_ITERS = 0, 42, 50

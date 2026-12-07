@@ -1,7 +1,6 @@
 # Figure manifest: how each figure is made and where it is used.
 # Paths are relative to the repo root. `inputs` are cached results; figure scripts
-# never run FBA. (The .npz files still sit at the repo root; percfba.paths.data()
-# also looks in data/, where they move during cleanup.)
+# never run FBA. Cached .npz files live in data/ (percfba.paths.data() looks only there).
 
 fig01_meanfield_synthetic:
   script: figures/fig01_meanfield_synthetic.py
@@ -14,7 +13,7 @@ fig01_meanfield_synthetic:
 
 fig02_meanfield_fitted:
   script: figures/fig02_meanfield_fitted.py
-  inputs: [meanfield_inputs_textbook.npz, meanfield_inputs_iML1515.npz]   # pmfs + Zipf fit; fixed point computed in the script (~40 s/model, no model, no FBA)
+  inputs: [data/meanfield_inputs_textbook.npz, data/meanfield_inputs_iML1515.npz]   # pmfs + Zipf fit; fixed point computed in the script (~40 s/model, no model, no FBA)
   outputs: [out/paper/fig02_meanfield_fitted.pdf, out/paper/fig02_meanfield_fitted.png]
   replaces: [results/analytical_model_fitted_textbook.png, results/analytical_model_fitted_iML1515.png]   # notebook cell B2d (both notebooks)
   used_in: {paper: fig:analytical_fitted, slides: [4]}
@@ -23,7 +22,7 @@ fig02_meanfield_fitted:
 
 fig03_complexity:
   script: figures/fig03_complexity.py
-  inputs: [complexity_textbook.npz, complexity_iML1515.npz, mu_iML1515.npz]
+  inputs: [data/complexity_textbook.npz, data/complexity_iML1515.npz, data/mu_iML1515.npz]
   outputs: [out/paper/fig03_complexity.pdf, out/paper/fig03_complexity.png]
   replaces: results/complexity_both.png   # notebook cell B6b (both notebooks)
   used_in: {paper: fig:complexity, slides: [5]}
@@ -31,7 +30,7 @@ fig03_complexity:
 
 fig04_richness:
   script: figures/fig04_richness.py
-  inputs: [richness_ec_core.npz, richness_iML1515.npz]
+  inputs: [data/richness_ec_core.npz, data/richness_iML1515.npz]
   outputs: [out/paper/fig04_richness.pdf, out/paper/fig04_richness.png]
   replaces: [results/richness_ec_core.png, results/richness_iML1515.png]   # notebook cell B7 (both notebooks)
   used_in: {paper: fig:richness, slides: [6]}
@@ -39,7 +38,7 @@ fig04_richness:
 
 fig05_phase:
   script: figures/fig05_phase.py
-  inputs: [joint_ec_core.npz, joint_iML1515_zoomed.npz]   # `--full` draft also reads joint_iML1515.npz
+  inputs: [data/joint_ec_core.npz, data/joint_iML1515_zoomed.npz]   # `--full` draft also reads data/joint_iML1515.npz
   outputs: [out/paper/fig05_phase.pdf, out/paper/fig05_phase.png]
   replaces: [results/joint_ec_core.png, results/joint_iML1515.png, results/joint_iML1515_zoomed.png]   # notebook cell B8 (both notebooks); zoomed grid has no cell
   used_in: {paper: fig:phase, slides: []}
@@ -48,7 +47,7 @@ fig05_phase:
 
 fig06_random_outcomes:
   script: figures/fig06_random_outcomes.py
-  inputs: [random_ensemble_1000.npz]
+  inputs: [data/random_ensemble_1000.npz]
   outputs: [out/paper/fig06_random_outcomes.pdf, out/paper/fig06_random_outcomes.png]
   replaces: results/random_outcomes_1000.png   # Random_Network_Comparisons nb cell 6 (plot_failure_summary, cell 4)
   used_in: {paper: fig:random, slides: []}   # TODO confirm label / slide number
@@ -56,7 +55,7 @@ fig06_random_outcomes:
 
 fig07_random_structure:
   script: figures/fig07_random_structure.py
-  inputs: [random_structure_iML1515.npz]   # saved layout + node classes; no networkx/cobra needed
+  inputs: [data/random_structure_iML1515.npz]   # saved layout + node classes; no networkx/cobra needed
   outputs: [out/paper/fig07_random_structure.pdf, out/paper/fig07_random_structure.png]
   replaces: results/random_vs_real_structure.png   # Random_Network_Comparisons nb cell 2
   used_in: {paper: fig:random_structure, slides: []}   # TODO confirm label / slide number
@@ -65,7 +64,7 @@ fig07_random_structure:
 
 fig08_targeted:
   script: figures/fig08_targeted.py
-  inputs: [targeted_iML1515.npz, complexity_iML1515.npz]   # uniform random = complexity nstar_fba (B4, 100 reps)
+  inputs: [data/targeted_iML1515.npz, data/complexity_iML1515.npz]   # uniform random = complexity nstar_fba (B4, 100 reps)
   outputs: [out/paper/fig08_targeted.pdf, out/paper/fig08_targeted.png]
   replaces: results/ordered_percolation_iML1515.png   # notebook cell C1 (iML nb, Targeted_Perc nb)
   used_in: {paper: fig:targeted, slides: [8]}
@@ -73,7 +72,7 @@ fig08_targeted:
 
 figA1_degree_distributions:
   script: figures/figA1_degree_distributions.py
-  inputs: [meanfield_inputs_textbook.npz, meanfield_inputs_iML1515.npz]   # deg_*, pl_ccdf_*, deg_fits
+  inputs: [data/meanfield_inputs_textbook.npz, data/meanfield_inputs_iML1515.npz]   # deg_*, pl_ccdf_*, deg_fits
   outputs: [out/paper/figA1_degree_distributions.pdf, out/paper/figA1_degree_distributions.png]
   replaces: [results/degree_distributions_textbook.png, results/degree_distributions_iML1515.png]   # notebook cell B2b (both notebooks)
   used_in: {paper: appendix, slides: []}
@@ -82,20 +81,20 @@ figA1_degree_distributions:
 
 figA2_zipf_fit:
   script: figures/figA2_zipf_fit.py
-  inputs: [meanfield_inputs_textbook.npz, meanfield_inputs_iML1515.npz]   # prod_all, zipf_*, sub_pmf, f_supplied; S(phi) computed in the script (~10 s, no FBA)
+  inputs: [data/meanfield_inputs_textbook.npz, data/meanfield_inputs_iML1515.npz]   # prod_all, zipf_*, sub_pmf, f_supplied; S(phi) computed in the script (~10 s, no FBA)
   outputs: [out/paper/figA2_zipf_fit.pdf, out/paper/figA2_zipf_fit.png]
   replaces: [results/zipf_fit_textbook.png, results/zipf_fit_iML1515.png]   # notebook cell B2c (both notebooks)
   used_in: {paper: appendix, slides: []}
   size: paper_full
 
 # Cached data that a one-off compute script made (not a notebook cell).
-targeted_iML1515.npz:
+data/targeted_iML1515.npz:
   script: scripts/compute_targeted_iML1515.py   # reruns C1 (FBA, Gurobi); run with the M3 conda env
   log: scripts/compute_targeted_iML1515.log
   keys: [metrics, nstar, N, n_reps, alpha, pareto_shape, seed, cobra_version, numpy_version, networkx_version, solver]
   note: C1 never saved its thresholds; recomputed once (user-authorized) and checked against the C1 printout
 
-meanfield_inputs_textbook.npz: &meanfield_inputs
+data/meanfield_inputs_textbook.npz: &meanfield_inputs
   script: scripts/compute_meanfield_inputs.py   # model graph + degree counts only, NO FBA; run in a fresh M3 process (needs powerlaw)
   log: scripts/compute_meanfield_inputs.log
   keys: [model_id, n_internal, n_exchanges, n_non_currency, n_halves,
@@ -106,11 +105,11 @@ meanfield_inputs_textbook.npz: &meanfield_inputs
          pl_ccdf_0, pl_ccdf_1, pl_ccdf_2, pl_ccdf_3,                                # B2b (deg_fits[distribution, mode, column])
          cobra_version, numpy_version, scipy_version, networkx_version, powerlaw_version]
   note: checked against the B2/B2c printouts and results/degree_fits_<model>.csv (all match)
-meanfield_inputs_iML1515.npz: *meanfield_inputs
+data/meanfield_inputs_iML1515.npz: *meanfield_inputs
 
-random_ensemble_1000.npz:
+data/random_ensemble_1000.npz:
   script: scripts/extract_random_ensemble.py   # copies the lists saved in Random_Network_Comparisons nb cell 6; NO FBA
-random_structure_iML1515.npz:
+data/random_structure_iML1515.npz:
   script: scripts/compute_random_structure.py   # graph statistics + 2 x 67 LPs (biomass check); run in a fresh M3 process
   log: scripts/compute_random_structure.log
   note: randomize seed 0, spring-layout seed 42 / 50 iterations; all panel numbers match the old figure

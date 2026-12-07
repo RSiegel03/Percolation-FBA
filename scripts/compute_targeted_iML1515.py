@@ -1,8 +1,8 @@
 """One-off recompute of notebook cell C1 (centrality-targeted percolation, iML1515).
 
 C1 printed only the mean phi* per metric and never saved per-replicate thresholds.
-This script reproduces it exactly and saves the thresholds to targeted_iML1515.npz
-at the repo root, the only input fig08_targeted needs besides complexity_iML1515.npz.
+This script reproduces it exactly and saves the thresholds to data/targeted_iML1515.npz, the only input fig08_targeted
+needs besides data/complexity_iML1515.npz.
 
 Run it with the notebook's own kernel (conda env M3: Gurobi, cobra 0.29.1, numpy 1.23.3);
 a different solver or numpy version can change the viability calls or the RNG draws:
@@ -30,7 +30,7 @@ import httpx
 from cobra.io.web.load import get_model_from_gzip_sbml
 
 ROOT = Path(__file__).resolve().parent.parent
-OUT = ROOT / "targeted_iML1515.npz"
+OUT = ROOT / "data" / "targeted_iML1515.npz"
 T0 = time.time()
 
 

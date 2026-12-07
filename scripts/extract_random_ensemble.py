@@ -28,7 +28,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parent.parent
 NB = ROOT / "MOCS1_Project_Random_Network_Comparisons.ipynb"
-OUT = ROOT / "random_ensemble_1000.npz"   # repo root, like the other caches (moves to data/ at cleanup)
+OUT = ROOT / "data" / "random_ensemble_1000.npz"
 CELL = 6
 N_RUNS = 1000
 CATEGORIES = ["grows", "fails Sv = 0 only", "fails missing path"]

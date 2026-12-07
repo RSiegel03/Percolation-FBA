@@ -12,14 +12,14 @@ The paper draft, slides and proposal are in the parent folder (`../`) and in a s
 | `MOCS1_Project_Percolation_Sims_Including_Targeted_Perc.ipynb` | Older copy that includes C1. |
 | `MOCS1_Project_Random_Network_Comparisons.ipynb` | Real network vs degree-preserving randomized networks (n = 1000 ensemble). |
 | `percolation_sims.ipynb`, `prelim_view.ipynb`, `old_results/` | Early versions. Not used by the paper. |
-| `*.npz` (repo root) | Cached sweep outputs and **the source of truth** for figures (keys below). |
+| `data/*.npz` | Cached sweep outputs and **the source of truth** for figures (keys below). 13 files, moved from the repo root in Stage A. |
 | `results/*.png` | The figures that the Dec 4 draft and the slides use at present. |
-| `percfba/` | Shared package: `style.py` (sizes, rcParams, colors, labels, `save_fig`) and `paths.py` (`data(name)` looks in `data/` first, then the repo root). |
+| `percfba/` | Shared package: `style.py` (sizes, rcParams, colors, labels, `save_fig`) and `paths.py` (`data(name)` looks only in `data/`, with no root fallback, so it raises if a file is missing). |
 | `figures/figNN_<topic>.py` | One script per paper figure. Each reads only `.npz` and writes `out/paper/<name>.{pdf,png}`. |
 | `figures.yaml` | Manifest: script, inputs, outputs, the `results/` file it replaces, and where it is used (paper label, slide number). |
 | `FIGURE_REFACTOR_PLAN.md` | Audit and the plan for the current work (§4 target structure, §7 migration map, §8 order). |
 
-Cached data keys:
+Cached data keys (all in `data/`):
 - `complexity_{textbook,iML1515}.npz`: `phis, orders, nstar_fba, S_mf, N, E`
 - `mu_iML1515.npz`: `phis_mu, mu_bar`
 - `richness_{ec_core,iML1515}.npz`: `fs, nstar_f, S_mf_f, M, E_m`. Note the `ec_core` name here; the complexity files use `textbook`.
@@ -39,7 +39,8 @@ Each figure script takes a few seconds. To view a result, open the PNG in `out/p
 ## Hard rules
 
 - **Never run FBA sweeps** (notebook cells B4, B5, B7, B8, C1 or the random ensemble). They take hours, and the cached `.npz` files are authoritative. If a figure needs data that was never saved (for example the C1 thresholds or the random-ensemble DataFrames), ask before computing anything.
-- **Don't edit or delete the notebooks or `results/`.** Cleanup is planned but needs explicit approval first. That covers moving `.npz` files to `data/`, pointing the tex at `out/paper`, and archiving old files.
+- **Don't edit the notebooks.** They are frozen: they still read and write `.npz` at the repo root, so after Stage A they no longer find the files in `data/`. That is intended. Any root `.npz` a notebook writes is stray and is ignored by `paths.data()`.
+- Don't delete `results/` or the other old files except in Stage D, as decided below.
 - Figure scripts never call `plt.savefig`. Save only through `style.save_fig(fig, name, target, inputs=...)`, which records the git hash and the input files.
 - Work one figure at a time. Render it, compare it with the matching `results/` PNG, show the user, and wait for approval before starting the next.
 - `network_pipeline.ipynb` is not needed; its functions are in `percfba/model.py`. The user approved deleting the stray copy on 2026-12-07, and git history keeps the old version.
@@ -65,9 +66,89 @@ Style conventions:
 Branch `figure-refactor` (as of 2026-12-07). Done and committed: fig01, fig03, fig04, fig05, fig08, `percfba/{model,meanfield,sweeps}.py`, `scripts/compute_meanfield_inputs.py` and `meanfield_inputs_*.npz` (last commit e5ad51a).
 
 Remaining steps, in order (one figure at a time, show each and wait for approval):
-1. **Cleanup, which needs explicit approval**: move the `.npz` files to `data/`, point the tex at `out/paper/*.pdf`, rebuild slides 4–8 and archive the old `results/` copies and early notebooks.
+1. **Cleanup**, following the CLEANUP STAGES below in order A → D → B → E. Do one stage per session, make one commit per stage, and show the user the diff summary before each commit. Slides (`out/slides/`, pptx) are out of scope.
 2. **Tex captions**: fix the `analytical_mdl` caption to say Zipf α, not Poisson λ (already drafted). Add the caption numbers that the figure scripts print (fig03 mean ± SD, fig04 f*, fig05 thresholds, fig08 Mann–Whitney p, fig02 fit table).
 
-Known content issues:
-- The lognormal degree fits did not converge (μ ≈ −993). This no longer matters, because figA1 plots only the power-law fits.
-- The full-range iML joint heatmap was nearly a single color, so fig05 drops it (`--full` renders it as a draft).
+
+
+
+
+## CLEANUP STAGES
+
+User decisions (2026-12-07):
+- Q1, old files: **delete them with `git rm`**, not an in-repo `archive/`. Before deleting, create a branch `archive` from the current `main` tip (`git branch archive main`), so `main`'s copy stays reachable as the archive. Check first that the files to delete exist on `main` (`git ls-tree -r --name-only main`). Anything that exists only on `figure-refactor` would be lost from the archive, so flag it. After cleanup, `figure-refactor` merges into `main`. Don't push or merge without asking.
+- Q2, paper tex: it lives only in **Overleaf**; there is no local copy (`../Project.zip` holds a stale Dec 4 `project_draft.tex`). Do not edit tex locally. Stage B produces a list of edits for the user to apply (see the recommendation in Stage B).
+- Q3, `paths.py` root fallback: **removed** (done in Stage A).
+
+
+### Stage A: `.npz` files → `data/` (DONE)
+Verified: all 10 figure summaries were identical before and after the move, and all 10 PNGs matched pixel for pixel. Re-running the scripts rewrites the tracked `out/paper/lowres/*`, which then differ only in metadata (git hash). Discard that churn with `git checkout -- out/paper/lowres` unless a figure really changed.
+
+1. `git mv` all 13 root `*.npz` files into `data/`.
+2. Point the output path in each of these at `ROOT / "data"`:
+   `scripts/compute_meanfield_inputs.py`, `scripts/compute_targeted_iML1515.py`,
+   `scripts/compute_random_structure.py`, `scripts/extract_random_ensemble.py`.
+   Grep for any other `ROOT / "*.npz"` or bare `.npz` path in `scripts/`, `percfba/` and `figures/`.
+3. Add `data/` to every `inputs:` path in `figures.yaml`, and update its header comment and the
+   `paths.py` docstring.
+4. Check: re-run every `figures/fig*.py`. Their printed summaries must match the ones from
+   before the move (save them to the scratchpad first). Compare each `out/paper/*.png` with
+   its pre-move copy pixel by pixel using numpy. Bytes will differ because `save_fig` stores
+   the git hash.
+
+### Stage D: remove the old files (`git rm`, after creating the `archive` branch; see Q1)
+- Remove these:
+  - `results/`
+  - `old_results/`
+  - `percolation_sims.ipynb`
+  - `prelim_view.ipynb`
+  - `MOCS1_Project_Percolation_Sims_Including_Targeted_Perc.ipynb` (now redundant with
+    `scripts/compute_targeted_iML1515.py`)
+  - `FIGURE_REFACTOR_PLAN.md`. Checked in Stage A: everything else above is identical on `main`, but this
+    file exists **only on `figure-refactor`**, so the `archive` branch won't have it. Ask the user whether to
+    commit it onto `archive` first or rely on `figure-refactor` history.
+- Keep these where they are: `MOCS1_Project_Percolation_Sims_{ECcore,iML}.ipynb` and
+  `MOCS1_Project_Random_Network_Comparisons.ipynb`.
+- Catch: `scripts/compute_meanfield_inputs.py` (`CSV` at line 55, used by `check_csv`) checks against
+  `results/degree_fits_<model>.csv`. Because `results/` is deleted, not moved, ask the user whether to
+  `git mv` the two `degree_fits_*.csv` into `data/` (recommended: they are reference data, not figures)
+  or drop the check. Do not run the script.
+- Grep the repo for every other `results/` or `old_results/` reference. Update the ones in
+  code. In docstrings and `figures.yaml` `replaces:` fields, write the path on the archive branch,
+  e.g. `archive:results/complexity_both.png`.
+
+### Stage B: point the paper at `out/paper/*.pdf`
+Recommended workflow (the tex is only in Overleaf; the user still has to confirm it at the start of Stage B):
+- Ask the user for the **current** tex. In Overleaf, Menu → Download → Source, saved to the scratchpad or `../`. Do not
+  use the stale `project_draft.tex` in `../Project.zip`. Read it, never edit it.
+- Write `paper_edits.md` at the repo root. For each figure give the exact old LaTeX block → the new block
+  (`\includegraphics[width=\textwidth]{figures/figNN_<topic>.pdf}`), the new caption, and every flagged
+  sentence that cites the old subfigure or panel letters. The user pastes these into Overleaf.
+- The user uploads the 10 full-res PDFs from `out/paper/` into an Overleaf folder `figures/`, keeping
+  the file names, so the names in the repo and in Overleaf match.
+- Remove `paper_edits.md` in Stage E once the user confirms it has been applied (or keep it if asked).
+- Use the `replaces:` fields in `figures.yaml` as the old → new map.
+- Five figures merged two old PNGs into one: fig02, fig04, fig05, figA1 and figA2.
+  - Collapse their subfigure blocks into one `\includegraphics`.
+  - Flag any text that refers to the old subfigure or panel letters.
+- Captions: fold in the numbers from the figure-refactor-progress memory and the scripts'
+  printouts:
+  - fig03 mean ± SD
+  - fig04 f*
+  - fig05 thresholds
+  - fig08 Mann–Whitney p
+  - fig02 fit table
+  - fig07 panel stats
+- Fix the `analytical_mdl` caption: Zipf α, not Poisson λ.
+- The tex reads full-resolution PDFs, which are not in git. Note in CLAUDE.md that a fresh
+  clone must run `for f in figures/fig*.py; do python "$f"; done` first (about 3 min).
+
+### Stage E: docs
+- **CLAUDE.md:** rewrite Layout (add `scripts/`, `out/*/lowres/`, the `archive` branch; `data/` is already in),
+  the cached-data paths and Status, and remove the "still at repo root" caveats.
+- **Memory:** update `figure-refactor-progress.md`. It still says fig02 is awaiting approval;
+  fig02 is committed.
+- **figures.yaml:** replace the TODO paper labels and slide numbers for fig06 and fig07
+  with the real ones once I've confirmed them.
+
+

@@ -157,7 +157,7 @@ def compute(model_id):
                 pl_ccdf[i] = model_ccdf(fit.power_law, int(fit.xmin), int(data.max()))
     ok &= check_csv(model_id, table)
 
-    out = ROOT / f"meanfield_inputs_{model_id}.npz"
+    out = ROOT / "data" / f"meanfield_inputs_{model_id}.npz"
     np.savez(
         out,
         model_id=model_id, n_internal=len(internal), n_exchanges=len(exchanges),

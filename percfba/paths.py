@@ -1,18 +1,18 @@
-"""Where cached sweep results live.
+"""Where cached sweep results live: data/ at the repo root.
 
-The plan moves them to data/. Until that cleanup step, the .npz files still sit
-at the repo root (the notebooks read/write them there), so look in data/ first
-and fall back to the root.
+There is no fallback to the repo root, so a stray root .npz (for example one a
+notebook writes) is never read silently; a missing file fails loudly instead.
+The notebooks still read/write .npz at the repo root and are frozen; they do not
+find the files in data/.
 """
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-DATA_DIRS = [ROOT / "data", ROOT]
+DATA_DIR = ROOT / "data"
 
 
 def data(name: str) -> Path:
-    for d in DATA_DIRS:
-        p = d / name
-        if p.exists():
-            return p
-    raise FileNotFoundError(f"{name} not found in " + ", ".join(str(d) for d in DATA_DIRS))
+    p = DATA_DIR / name
+    if not p.exists():
+        raise FileNotFoundError(f"{name} not found in {DATA_DIR}")
+    return p
