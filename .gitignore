@@ -2,3 +2,7 @@ __pycache__/
 *.py[cod]
 .ipynb_checkpoints/
 .DS_Store
+
+# Full-resolution figures stay local; the repo tracks the low-res copies in out/*/lowres/
+out/*/*.pdf
+out/*/*.png

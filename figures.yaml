@@ -46,6 +46,23 @@ fig05_phase:
   size: paper_full
   note: full-range iML1515 row dropped (one colour outside phi > 0.98); render it with `python figures/fig05_phase.py --full`
 
+fig06_random_outcomes:
+  script: figures/fig06_random_outcomes.py
+  inputs: [random_ensemble_1000.npz]
+  outputs: [out/paper/fig06_random_outcomes.pdf, out/paper/fig06_random_outcomes.png]
+  replaces: results/random_outcomes_1000.png   # Random_Network_Comparisons nb cell 6 (plot_failure_summary, cell 4)
+  used_in: {paper: fig:random, slides: []}   # TODO confirm label / slide number
+  size: paper_full
+
+fig07_random_structure:
+  script: figures/fig07_random_structure.py
+  inputs: [random_structure_iML1515.npz]   # saved layout + node classes; no networkx/cobra needed
+  outputs: [out/paper/fig07_random_structure.pdf, out/paper/fig07_random_structure.png]
+  replaces: results/random_vs_real_structure.png   # Random_Network_Comparisons nb cell 2
+  used_in: {paper: fig:random_structure, slides: []}   # TODO confirm label / slide number
+  size: paper_full
+  note: flow-zone colours changed (source purple, sink orange-brown, isolated near-black) so green/orange/red keep their fig06 meanings; ~2.6 MB because the node/edge layers are rasterized at 300 dpi
+
 fig08_targeted:
   script: figures/fig08_targeted.py
   inputs: [targeted_iML1515.npz, complexity_iML1515.npz]   # uniform random = complexity nstar_fba (B4, 100 reps)
@@ -90,3 +107,10 @@ meanfield_inputs_textbook.npz: &meanfield_inputs
          cobra_version, numpy_version, scipy_version, networkx_version, powerlaw_version]
   note: checked against the B2/B2c printouts and results/degree_fits_<model>.csv (all match)
 meanfield_inputs_iML1515.npz: *meanfield_inputs
+
+random_ensemble_1000.npz:
+  script: scripts/extract_random_ensemble.py   # copies the lists saved in Random_Network_Comparisons nb cell 6; NO FBA
+random_structure_iML1515.npz:
+  script: scripts/compute_random_structure.py   # graph statistics + 2 x 67 LPs (biomass check); run in a fresh M3 process
+  log: scripts/compute_random_structure.log
+  note: randomize seed 0, spring-layout seed 42 / 50 iterations; all panel numbers match the old figure

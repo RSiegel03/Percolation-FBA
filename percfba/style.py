@@ -68,6 +68,10 @@ RC = {
     },
 }
 DPI = {"paper": 300, "slides": 200}
+# Full-resolution files (out/<target>/*) are gitignored; a copy at LOWRES_DPI goes to
+# out/<target>/lowres/ and is what the repo tracks. In PDFs only rasterized artists
+# (e.g. fig07's node/edge layers) depend on the dpi; vector content is unchanged.
+LOWRES_DPI = 100
 FORMATS = {"paper": ("pdf", "png"), "slides": ("png",)}
 
 # ---------------------------------------------------------------- colors: one meaning each
@@ -133,23 +137,24 @@ def _git_hash() -> str:
 
 
 def save_fig(fig, name: str, target: str = "paper", inputs=(), formats=None) -> list[Path]:
-    """Write out/<target>/<name>.<fmt> at the target's DPI with provenance metadata.
+    """Write out/<target>/<name>.<fmt> at the target's DPI with provenance metadata,
+    plus a LOWRES_DPI copy in out/<target>/lowres/ (the tracked one).
 
     The only function that should write a figure file.
     """
-    outdir = OUT / target
-    outdir.mkdir(parents=True, exist_ok=True)
     src = " ".join(os.path.relpath(p, ROOT) for p in map(str, inputs))
     desc = f"git {_git_hash()}; inputs: {src or '-'}"
     paths = []
-    for fmt in formats or FORMATS[target]:
-        p = outdir / f"{name}.{fmt}"
-        meta = ({"Title": name, "Subject": desc, "Creator": "percfba.style.save_fig"}
-                if fmt == "pdf" else {"Title": name, "Description": desc, "Software": "percfba.style.save_fig"})
-        if fmt == "pdf":
-            meta["CreationDate"] = None  # reproducible bytes across re-runs
-        fig.savefig(p, dpi=DPI[target], metadata=meta)
-        paths.append(p)
+    for outdir, dpi in [(OUT / target, DPI[target]), (OUT / target / "lowres", LOWRES_DPI)]:
+        outdir.mkdir(parents=True, exist_ok=True)
+        for fmt in formats or FORMATS[target]:
+            p = outdir / f"{name}.{fmt}"
+            meta = ({"Title": name, "Subject": desc, "Creator": "percfba.style.save_fig"}
+                    if fmt == "pdf" else {"Title": name, "Description": desc, "Software": "percfba.style.save_fig"})
+            if fmt == "pdf":
+                meta["CreationDate"] = None  # reproducible bytes across re-runs
+            fig.savefig(p, dpi=dpi, metadata=meta)
+            paths.append(p)
     return paths
 
 
