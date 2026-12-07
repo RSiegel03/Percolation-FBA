@@ -25,8 +25,8 @@ CAT_LABEL = ["grows", r"fails only at $Sv = 0$ (waste buildup)", "fails: missing
 CAT_COLOR = [style.C["grow"], style.C["fail_sv"], style.C["fail_path"]]
 CAT_TEXT = ["white", "black", "white"]
 MISSING_STYLE = {   # neutral greys: red/orange/green mean outcome categories in (a)
-    "paths": dict(color="0.70", label=r"drains open (paths only)"),
-    "sv0": dict(color="0.25", label=r"strict $Sv = 0$"),
+    "paths": dict(color=style.C["fail_sv"], label=r"drains open (paths only)"),
+    "sv0": dict(color=style.C["grow"], label=r"strict $Sv = 0$"),
 }
 
 
@@ -81,10 +81,10 @@ def panel_outcomes(a, r, legend=True):
                 a.text(x[i], bottom[i] + vi / 2, f"{vi:.0f}%" if vi == 100 else f"{vi:.1f}%",
                        ha="center", va="center", color=CAT_TEXT[c], fontsize="small")
         bottom += v
-    a.set_xticks(x, [f"{style.MODEL_LABEL[m]}\n({r[m]['n_prec']} biomass precursors)"
+    a.set_xticks(x, [f"{style.MODEL_LABEL[m]}\n(k={r[m]['n_prec']})"
                      for m in MODELS])
     a.set(xlim=(-0.6, len(MODELS) - 0.4), ylim=(0, 100),
-          ylabel=f"randomized networks (%, $n$ = {r['n']:,})")
+          ylabel=f"randomized networks\n(%, $n$ = {r['n']:,})")
     _legend(a, legend, "upper left")
 
 
