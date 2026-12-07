@@ -54,6 +54,23 @@ fig08_targeted:
   used_in: {paper: fig:targeted, slides: [8]}
   size: paper_full
 
+figA1_degree_distributions:
+  script: figures/figA1_degree_distributions.py
+  inputs: [meanfield_inputs_textbook.npz, meanfield_inputs_iML1515.npz]   # deg_*, pl_ccdf_*, deg_fits
+  outputs: [out/paper/figA1_degree_distributions.pdf, out/paper/figA1_degree_distributions.png]
+  replaces: [results/degree_distributions_textbook.png, results/degree_distributions_iML1515.png]   # notebook cell B2b (both notebooks)
+  used_in: {paper: appendix, slides: []}
+  size: paper_full
+  note: power-law tail fits only (user decision); lognormal fits dropped (iML fits did not converge). PL vs LN LR numbers printed for the caption
+
+figA2_zipf_fit:
+  script: figures/figA2_zipf_fit.py
+  inputs: [meanfield_inputs_textbook.npz, meanfield_inputs_iML1515.npz]   # prod_all, zipf_*, sub_pmf, f_supplied; S(phi) computed in the script (~10 s, no FBA)
+  outputs: [out/paper/figA2_zipf_fit.pdf, out/paper/figA2_zipf_fit.png]
+  replaces: [results/zipf_fit_textbook.png, results/zipf_fit_iML1515.png]   # notebook cell B2c (both notebooks)
+  used_in: {paper: appendix, slides: []}
+  size: paper_full
+
 # Cached data that a one-off compute script made (not a notebook cell).
 targeted_iML1515.npz:
   script: scripts/compute_targeted_iML1515.py   # reruns C1 (FBA, Gurobi); run with the M3 conda env

@@ -65,14 +65,11 @@ Style conventions:
 Branch `figure-refactor` (as of 2026-12-07). Done and committed: fig01, fig03, fig04, fig05, fig08, `percfba/{model,meanfield,sweeps}.py`, `scripts/compute_meanfield_inputs.py` and `meanfield_inputs_*.npz` (last commit e5ad51a).
 
 Remaining steps, in order (one figure at a time, show each and wait for approval):
-1. **fig02_meanfield_fitted**: rendered with the user's medium labels ("glc. min. medium" on the map, "Glucose Min. Medium" in the legend). Open questions: lower the symlog `linthresh` (the kink at 1e-5 is a scale artifact); the core `f_supplied` = 0.30 line sits on the top edge of panel (c); the caption must say k = 61 is the non-currency precursors (`k_all` = 66). Commit once approved.
-2. **figA1_degree_distributions** (B2b, both models): reads `deg_*` and `pl_ccdf_*` from `meanfield_inputs_*.npz`. Plot only the power-law fits (user decision: the PL vs lognormal comparison is not significant). Replaces `results/degree_distributions_*.png`.
-3. **figA2_zipf_fit** (B2c, both models): reads `prod_all`, `zipf_*` and `zipf_sens`. Replaces `results/zipf_fit_*.png`.
-4. **fig06_random_outcomes**: the 1,000-run results are written out as lists in cell 6 of `MOCS1_Project_Random_Network_Comparisons.ipynb` (`SAVED_1000_CAT_IDX`, `SAVED_1000_MISSING_PATHS`, `SAVED_1000_MISSING_SV0`; core = all "grows", n_prec 16, iML n_prec 66). Write a small script that extracts them into `random_ensemble_1000.npz` (no FBA), and show it before running. Replaces `results/random_outcomes_1000.png`.
-5. **fig07_random_structure** (notebook cell 2): the structure statistics and graph layout were never saved. This needs a compute script (graph statistics only, no FBA) with a fixed seed and saved positions. Ask before running it; run it in a fresh M3 process.
-6. **Slides** → `out/slides/`: `s04_theory` (fig02 panel functions, `target="slides"`) and `s05_complexity` (fig03 panels a, b, e, f). `figures/slides/` is empty.
-7. **Cleanup, which needs explicit approval**: move the `.npz` files to `data/`, point the tex at `out/paper/*.pdf`, rebuild slides 4–8 and archive the old `results/` copies and early notebooks.
-8. **Tex captions**: fix the `analytical_mdl` caption to say Zipf α, not Poisson λ (already drafted). Add the caption numbers that the figure scripts print (fig03 mean ± SD, fig04 f*, fig05 thresholds, fig08 Mann–Whitney p, fig02 fit table).
+1. **fig06_random_outcomes**: the 1,000-run results are written out as lists in cell 6 of `MOCS1_Project_Random_Network_Comparisons.ipynb` (`SAVED_1000_CAT_IDX`, `SAVED_1000_MISSING_PATHS`, `SAVED_1000_MISSING_SV0`; core = all "grows", n_prec 16, iML n_prec 66). Write a small script that extracts them into `random_ensemble_1000.npz` (no FBA), and show it before running. Replaces `results/random_outcomes_1000.png`.
+2. **fig07_random_structure** (notebook cell 2): the structure statistics and graph layout were never saved. This needs a compute script (graph statistics only, no FBA) with a fixed seed and saved positions. Ask before running it; run it in a fresh M3 process.
+3. **Slides** → `out/slides/`: `s04_theory` (fig02 panel functions, `target="slides"`) and `s05_complexity` (fig03 panels a, b, e, f). `figures/slides/` is empty.
+4. **Cleanup, which needs explicit approval**: move the `.npz` files to `data/`, point the tex at `out/paper/*.pdf`, rebuild slides 4–8 and archive the old `results/` copies and early notebooks.
+5. **Tex captions**: fix the `analytical_mdl` caption to say Zipf α, not Poisson λ (already drafted). Add the caption numbers that the figure scripts print (fig03 mean ± SD, fig04 f*, fig05 thresholds, fig08 Mann–Whitney p, fig02 fit table).
 
 Known content issues:
 - The lognormal degree fits did not converge (μ ≈ −993). This no longer matters, because figA1 plots only the power-law fits.
