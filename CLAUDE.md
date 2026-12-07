@@ -46,6 +46,8 @@ python figures/fig04_richness.py
 
 To view a result, open the PNG in `out/paper/` with the Read tool.
 
+Fresh clone: the full-resolution `out/paper/*.{pdf,png}` are not in git, and the paper (Overleaf `figures/`) uses those PDFs. Regenerate them first with `for f in figures/fig*.py; do python "$f"; done` (about 3 min), then discard the lowres churn (below).
+
 Re-running a script also rewrites the tracked `out/paper/lowres/*`, which then differ only in metadata (the git hash `save_fig` stores). Discard that churn with `git checkout -- out/paper/lowres` unless a figure really changed.
 
 ## Hard rules
@@ -73,7 +75,7 @@ Style conventions:
 
 ## CLEANUP STAGES
 
-Branch `figure-refactor`. All ten paper figures are committed. Work through the stages in order A (done) → D (done) → **B** → E. Do one stage per session, make one commit per stage, and show the user the diff summary before each commit. Slides (`out/slides/`, pptx) are out of scope.
+Cleanup continues on branch `figure-refactor` (merged into `main` once after Stage D; merge again when the cleanup is finished). All ten paper figures are committed. Work through the stages in order A (done) → D (done) → B (`paper_edits.md` written; waiting for the user to apply it in Overleaf and answer its FLAG items) → **E**. Do one stage per session, make one commit per stage, and show the user the diff summary before each commit. Slides (`out/slides/`, pptx) are out of scope.
 
 User decisions (2026-12-07):
 - Q1, old files: **delete them with `git rm`**, not an in-repo `archive/`. Before deleting, create a branch `archive` from the current `main` tip (`git branch archive main`), so `main`'s copy stays reachable as the archive. Check first that the files to delete exist on `main` (`git ls-tree -r --name-only main`). Anything that exists only on `figure-refactor` would be lost from the archive, so flag it. After cleanup, `figure-refactor` merges into `main`. Don't push or merge without asking.
