@@ -1,0 +1,69 @@
+# CLAUDE.md
+
+MOCS1 (UVM, Fall 2026) final project: **percolation and the emergence of growth in metabolic networks**. Reactions are removed from COBRA models (*E. coli* core = `textbook`, genome-scale `iML1515`). Flux balance analysis (FBA) growth is compared with a mean-field AND-OR percolation model and with an essential-reaction null.
+
+The paper draft, slides and proposal are in the parent folder (`../`) and in a shared folder outside this repo. `pipeline/` and `draft/` paths mentioned in the plan are copies outside the repo, so ignore them.
+
+## Layout
+
+| Path | What it is |
+|---|---|
+| `MOCS1_Project_Percolation_Sims_{ECcore,iML}.ipynb` | Main analysis. The two notebooks are the same apart from `MODEL_ID` (`"textbook"` / `"iML1515"`). Cells are tagged A2–A3 (mean-field theory), B0–B8 (COBRA model, degree fits, essentiality, complexity sweep B4, μ B5, figures B6/B6b, richness B7, joint phase diagram B8) and C1 (centrality-targeted percolation, iML only). |
+| `MOCS1_Project_Percolation_Sims_Including_Targeted_Perc.ipynb` | Older copy that includes C1. |
+| `MOCS1_Project_Random_Network_Comparisons.ipynb` | Real network vs degree-preserving randomized networks (n = 1000 ensemble). |
+| `percolation_sims.ipynb`, `prelim_view.ipynb`, `old_results/` | Early versions. Not used by the paper. |
+| `*.npz` (repo root) | Cached sweep outputs and **the source of truth** for figures (keys below). |
+| `results/*.png` | The figures that the Dec 4 draft and the slides use at present. |
+| `percfba/` | Shared package: `style.py` (sizes, rcParams, colors, labels, `save_fig`) and `paths.py` (`data(name)` looks in `data/` first, then the repo root). |
+| `figures/figNN_<topic>.py` | One script per paper figure. Each reads only `.npz` and writes `out/paper/<name>.{pdf,png}`. |
+| `figures.yaml` | Manifest: script, inputs, outputs, the `results/` file it replaces, and where it is used (paper label, slide number). |
+| `FIGURE_REFACTOR_PLAN.md` | Audit and the plan for the current work (§4 target structure, §7 migration map, §8 order). |
+
+Cached data keys:
+- `complexity_{textbook,iML1515}.npz`: `phis, orders, nstar_fba, S_mf, N, E`
+- `mu_iML1515.npz`: `phis_mu, mu_bar`
+- `richness_{ec_core,iML1515}.npz`: `fs, nstar_f, S_mf_f, M, E_m`. Note the `ec_core` name here; the complexity files use `textbook`.
+- `joint_{ec_core,iML1515,iML1515_zoomed}.npz`: `f_vals, phi_vals, viable, mf`
+
+## Commands
+
+There is no build system, test suite or linter. Use the anaconda base Python (`python`, which has cobra 0.30, numpy, scipy and matplotlib):
+
+```bash
+python figures/fig03_complexity.py   # prints summary stats, writes out/paper/fig03_complexity.{pdf,png}
+python figures/fig04_richness.py
+```
+
+Each figure script takes a few seconds. To view a result, open the PNG in `out/paper/` with the Read tool.
+
+## Hard rules
+
+- **Never run FBA sweeps** (notebook cells B4, B5, B7, B8, C1 or the random ensemble). They take hours, and the cached `.npz` files are authoritative. If a figure needs data that was never saved (for example the C1 thresholds or the random-ensemble DataFrames), ask before computing anything.
+- **Don't edit or delete the notebooks or `results/`.** Cleanup is planned but needs explicit approval first. That covers moving `.npz` files to `data/`, pointing the tex at `out/paper`, and archiving old files.
+- Figure scripts never call `plt.savefig`. Save only through `style.save_fig(fig, name, target, inputs=...)`, which records the git hash and the input files.
+- Work one figure at a time. Render it, compare it with the matching `results/` PNG, show the user, and wait for approval before starting the next.
+- `network_pipeline.ipynb` was deleted in git before this work began. Leave it alone.
+
+## Writing a figure script
+
+Copy the pattern in `figures/fig03_complexity.py`:
+- Add the repo root to `sys.path`, then `from percfba import style, paths`.
+- Define `inputs()`, `load(model)`, `panel_*(ax, r, legend=...)`, `plot(axes)` and `make(target)`. `__main__` calls `make("paper")` and then `save_fig`. Print the summary numbers that belong in the caption.
+- Reuse helpers instead of copying them: `K_PRECURSORS`, `wilson`, `p_grow` (in fig03, imported by fig04).
+- Add an entry to `figures.yaml`.
+
+Style conventions:
+- Paper figures are `style.size("paper_full", aspect)` (7.0 in wide) with 8 pt DejaVu Sans, use `layout="constrained"`, and are saved at 300 dpi as PDF and PNG.
+- No titles. Use bold `(a)`, `(b)` panel letters from `style.panel_labels`, with the model name as a row header. Stats that used to sit in titles (mean ± SD, KS p) go in the caption or in a small in-panel note.
+- Legends: in multi-panel grids, put one legend under each column with `style.legend_below`. `legend=True` places it inside the panel, which suits slides.
+- Colors come from `style.C`, one meaning each: FBA C0 (CI band alpha 0.25), null black dashed, mean-field Sᵏ C3 dotted, mean-field S C3 solid, μ C2. For heatmaps use `style.SEQ_CMAP` with `style.pgrow_norm()` (LogNorm 1e-4..1) and a single colorbar.
+- Labels: `style.MODEL_LABEL` ("*E. coli* core", "*i*ML1515") and `style.LABEL` for axes, in lowercase. File-name slugs are `core` and `iml1515` (`style.MODEL_SLUG`).
+
+## Status
+
+Branch `figure-refactor`. fig03 and fig04 are done and approved. Next is `fig05_phase`, ported from B8 with the three `joint_*.npz` files. After that come fig08_targeted, fig01/02, the appendix figures, then fig06/07. See plan §7–8.
+
+Known content issues:
+- The `analytical_mdl` caption says Poisson λ, but the figure shows Zipf α.
+- The lognormal degree fits did not converge (μ ≈ −993).
+- The full-range iML joint heatmap is nearly a single color.
