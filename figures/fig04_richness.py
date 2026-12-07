@@ -1,0 +1,96 @@
+"""Fig. 4 (fig:richness): richness sweep on the complete network, both models.
+
+Ported from notebook cell B7 "# Richness sweep (complete network)" (iML nb idx 32,
+ECcore nb idx 33; was results/richness_ec_core.png and results/richness_iML1515.png).
+Reads only the cached B7 outputs; no FBA is run here.
+
+One panel per model: P_grow(f) with 95% Wilson band, null f^{E_m}, mean-field S^k
+(mean-field evaluated at phi = 1 with supplied fraction f * f_supplied, as in B7).
+"""
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+import numpy as np
+import matplotlib.pyplot as plt
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from percfba import style, paths  # noqa: E402
+from figures.fig03_complexity import K_PRECURSORS, wilson, p_grow  # noqa: E402
+
+MODELS = ["textbook", "iML1515"]
+NPZ = {"textbook": "richness_ec_core.npz", "iML1515": "richness_iML1515.npz"}
+
+
+def inputs():
+    return [paths.data(NPZ[m]) for m in MODELS]
+
+
+def load(m):
+    """Everything the panel needs for model m, computed from the cached sweep."""
+    d = np.load(paths.data(NPZ[m]))
+    M, E_m, k = int(d["M"]), int(d["E_m"]), K_PRECURSORS[m]
+    nstar = d["nstar_f"]
+    fs = np.linspace(0, 1, 1001)  # fine grid: P_grow is exact from the thresholds
+    P = p_grow(nstar, M, fs)
+    S = d["S_mf_f"]
+    return dict(m=m, M=M, E_m=E_m, k=k, n_reps=len(nstar), f_star=nstar / M,
+                fs=fs, P=P, ci=wilson(P, len(nstar)),
+                S=np.interp(fs, d["fs"], S),
+                f_c_mf=d["fs"][np.argmax(np.diff(S)) + 1])
+
+
+def summary(r):
+    return (f"{r['m']}: {r['n_reps']} reps, M = {r['M']} nutrients, E_m = {r['E_m']}, "
+            f"k = {r['k']}; f* = {r['f_star'].mean():.3f} +/- {r['f_star'].std(ddof=1):.3f} (SD); "
+            f"null mean E_m/(E_m+1) = {r['E_m'] / (r['E_m'] + 1):.3f}; "
+            f"mean-field f_c = {r['f_c_mf']:.3f}")
+
+
+# ---------------------------------------------------------------- panel
+def panel_pgrow(a, r, legend=True):
+    """legend: True = inside the panel (slides), False = none (paper uses a figure legend)."""
+    lo, hi = r["ci"]
+    a.fill_between(r["fs"], lo, hi, color=style.C["fba"], alpha=style.C["ci_alpha"], lw=0,
+                   label="95% CI")
+    a.plot(r["fs"], r["P"], color=style.C["fba"], label="FBA")
+    a.plot(r["fs"], r["fs"] ** r["E_m"], **style.C["null"], label=r"null $f^{E_m}$")
+    a.plot(r["fs"], r["S"] ** r["k"], **style.C["meanfield"], label=r"mean-field $S^k$")
+    a.set(xlim=(0, 1), ylim=(-0.02, 1.02), xlabel=style.LABEL["f"])
+    a.text(0.04, 0.96, rf"$M$={r['M']}, $E_m$={r['E_m']}, $k$={r['k']}",
+           transform=a.transAxes, ha="left", va="top", fontsize="small")
+    if legend:
+        a.legend(loc="center left")
+
+
+def plot(axes, models=MODELS, legend=False):
+    rs = []
+    for a, m in zip(axes, models):
+        r = load(m)
+        rs.append(r)
+        panel_pgrow(a, r, legend=legend)
+    axes[0].set_ylabel(style.LABEL["pgrow"])
+    return rs
+
+
+def make(target="paper"):
+    style.use(target)
+    fig, axes = plt.subplots(1, 2, figsize=style.size("paper_full", aspect=0.36),
+                             sharey=True, layout="constrained")
+    rs = plot(axes)
+    for r in rs:
+        print(summary(r))
+    style.panel_labels(axes, x=-0.12)
+    for a, m in zip(axes, MODELS):
+        # model name as a header next to the panel letter
+        a.text(0.07, 1.02, style.MODEL_LABEL[m], transform=a.transAxes, ha="left", va="bottom")
+    h, lab = axes[0].get_legend_handles_labels()
+    fig.legend(h, lab, loc="outside lower center", ncol=len(h), frameon=False)
+    return fig
+
+
+if __name__ == "__main__":
+    fig = make("paper")
+    for p in style.save_fig(fig, "fig04_richness", "paper", inputs=inputs()):
+        print("wrote", p)

@@ -10,3 +10,11 @@ fig03_complexity:
   replaces: results/complexity_both.png   # notebook cell B6b (both notebooks)
   used_in: {paper: fig:complexity, slides: [5]}
   size: paper_full
+
+fig04_richness:
+  script: figures/fig04_richness.py
+  inputs: [richness_ec_core.npz, richness_iML1515.npz]
+  outputs: [out/paper/fig04_richness.pdf, out/paper/fig04_richness.png]
+  replaces: [results/richness_ec_core.png, results/richness_iML1515.png]   # notebook cell B7 (both notebooks)
+  used_in: {paper: fig:richness, slides: [6]}
+  size: paper_full
