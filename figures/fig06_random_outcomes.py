@@ -1,7 +1,7 @@
 """Fig. 6 (fig:random): outcomes of 1,000 degree-preserving randomized networks.
 
 Ported from Random_Network_Comparisons nb cell 6 / plot_failure_summary (cell 4)
-(was results/random_outcomes_1000.png). Reads only random_ensemble_1000.npz, which
+(was archive:results/random_outcomes_1000.png). Reads only random_ensemble_1000.npz, which
 scripts/extract_random_ensemble.py made from the lists saved in cell 6; no FBA here.
 
   (a) outcome of each randomized network, both models (stacked percent)

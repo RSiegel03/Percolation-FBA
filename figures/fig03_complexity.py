@@ -1,6 +1,6 @@
 """Fig. 3 (fig:complexity): complexity sweep, both models.
 
-Ported from notebook cell B6b (was results/complexity_both.png). Reads only the
+Ported from notebook cell B6b (was archive:results/complexity_both.png). Reads only the
 cached B4/B5 outputs; no FBA is run here.
 
 Rows: E. coli core, iML1515. Columns:

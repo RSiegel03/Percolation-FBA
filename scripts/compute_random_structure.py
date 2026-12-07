@@ -1,7 +1,7 @@
 """Structure of real vs one randomized iML1515 network -> random_structure_iML1515.npz.
 
 Input for fig07_random_structure (was Random_Network_Comparisons nb cell 2,
-results/random_vs_real_structure.png). That cell never saved its numbers or its
+archive:results/random_vs_real_structure.png). That cell never saved its numbers or its
 graph layout, so this script recomputes them once and saves everything the figure
 draws: node positions, edges, and each node's class in every panel.
 
@@ -39,7 +39,7 @@ MODEL_URL = ("https://raw.githubusercontent.com/SysBioChalmers/ecModels/main/"
 RAND_SEED, LAYOUT_SEED, LAYOUT_ITERS = 0, 42, 50
 ZONES = ["scc", "source", "sink", "isolated"]
 
-# Numbers printed in the panel titles of results/random_vs_real_structure.png.
+# Numbers printed in the panel titles of archive:results/random_vs_real_structure.png.
 EXPECTED = {
     "real": dict(scc=77.5, source=11.6, sink=7.7, isolated=3.2, reach_pct=73.1, stuck=505,
                  made=66, growth=74.9, missing=[]),

@@ -1,7 +1,7 @@
 """Fig. 4 (fig:richness): richness sweep on the complete network, both models.
 
 Ported from notebook cell B7 "# Richness sweep (complete network)" (iML nb idx 32,
-ECcore nb idx 33; was results/richness_ec_core.png and results/richness_iML1515.png).
+ECcore nb idx 33; was archive:results/richness_ec_core.png and archive:results/richness_iML1515.png).
 Reads only the cached B7 outputs; no FBA is run here.
 
 One panel per model: P_grow(f) with 95% Wilson band, null f^{E_m}, mean-field S^k

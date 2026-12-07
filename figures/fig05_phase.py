@@ -1,8 +1,8 @@
 """Fig. 5 (fig:phase): joint (complexity phi, richness f) phase diagram.
 
 Ported from notebook cell B8 "# Joint (phi, f) phase diagram" (iML nb idx 34,
-ECcore nb idx 35; was results/joint_ec_core.png, results/joint_iML1515.png and
-results/joint_iML1515_zoomed.png). Reads only the cached B8 outputs; no FBA is run here.
+ECcore nb idx 35; was archive:results/joint_ec_core.png, archive:results/joint_iML1515.png and
+archive:results/joint_iML1515_zoomed.png). Reads only the cached B8 outputs; no FBA is run here.
 
 Rows: E. coli core (full grid), iML1515 (zoomed grid phi in [0.95, 1], f in [0.6, 1];
 the full-range iML grid is one colour outside the last 2% of phi, so it is left out

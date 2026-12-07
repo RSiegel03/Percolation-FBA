@@ -1,7 +1,7 @@
 """Fig. A1 (appendix): degree distributions with power-law tail fits.
 
 Ported from notebook cell B2b (iML nb cell 12, ECcore nb); was
-results/degree_distributions_{textbook,iML1515}.png. Empirical CCDF P(K >= k) of
+archive:results/degree_distributions_{textbook,iML1515}.png. Empirical CCDF P(K >= k) of
 four degree sets, plus the discrete power-law fit to the tail k >= k_min
 (k_min picked by powerlaw's minimum-KS rule), drawn from k_min and scaled by the
 tail fraction so it sits on the data (as B2b).

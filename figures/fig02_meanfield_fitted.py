@@ -1,7 +1,7 @@
 """Fig. 2 (fig:analytical_fitted): mean-field AND-OR model with fitted degree pmfs.
 
 Ported from notebook cell B2d (iML nb cell 18, ECcore nb cell 19); was
-results/analytical_model_fitted_{textbook,iML1515}.png. A3 again, with the
+archive:results/analytical_model_fitted_{textbook,iML1515}.png. A3 again, with the
 model's own parameters instead of assumed ones:
   producer pmf   Zipf(alpha_hat, n_hat) + spike p0_hat at K = 0   (B2c fit)
   substrate pmf  the model's own (B2); grey = A3's synthetic [0, .3, .5, .2]

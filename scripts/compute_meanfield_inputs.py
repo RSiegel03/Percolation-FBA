@@ -52,7 +52,7 @@ EXPECTED = {
                     n_sens={10: ("2.033", "0.040", 42), 20: ("2.090", "0.035", 14),
                             50: ("2.140", "0.032", 6), 303: ("2.156", "0.030", 0)}),
 }
-CSV = {m: ROOT / "results" / f"degree_fits_{m}.csv" for m in EXPECTED}   # B2b's own output
+CSV = {m: ROOT / "data" / f"degree_fits_{m}.csv" for m in EXPECTED}   # B2b's own output
 
 # ---------------------------------------------------------------- B2b (verbatim, minus plotting)
 DEG_NAMES = ["metabolite degree (all)", "metabolite degree (no currency)",
@@ -184,7 +184,7 @@ def compute(model_id):
 
 
 def check_csv(model_id, table):
-    """B2b table vs results/degree_fits_<model>.csv (B2b's saved output), rel. tol 1e-6."""
+    """B2b table vs data/degree_fits_<model>.csv (B2b's saved output), rel. tol 1e-6."""
     import csv
     ok = True
     with open(CSV[model_id]) as fh:

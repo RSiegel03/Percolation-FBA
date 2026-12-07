@@ -1,7 +1,7 @@
 """Fig. 8 (fig:targeted): centrality-targeted vs uniform random reaction removal, iML1515.
 
 Ported from notebook cell C1 (iML nb idx 37, Targeted_Perc nb idx 29; was
-results/ordered_percolation_iML1515.png). C1 never saved its thresholds; they were
+archive:results/ordered_percolation_iML1515.png). C1 never saved its thresholds; they were
 recomputed once by scripts/compute_targeted_iML1515.py (seed 42, 20 replicates per
 rule) into targeted_iML1515.npz. Uniform random removal is the B4 sweep
 (complexity_iML1515.npz, nstar_fba, 100 replicates). No FBA is run here.

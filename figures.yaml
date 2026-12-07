@@ -6,7 +6,7 @@ fig01_meanfield_synthetic:
   script: figures/fig01_meanfield_synthetic.py
   inputs: []   # synthetic pmfs; mean-field fixed point computed in the script (~30 s, no model, no FBA)
   outputs: [out/paper/fig01_meanfield_synthetic.pdf, out/paper/fig01_meanfield_synthetic.png]
-  replaces: [results/analytical_model.png, results/EC_Core_mean_field_percolation.png]   # ECcore nb cell A3
+  replaces: [archive:results/analytical_model.png, archive:results/EC_Core_mean_field_percolation.png]   # ECcore nb cell A3
   used_in: {paper: fig:analytical_mdl, slides: []}
   size: paper_full
   note: producers are Zipf(alpha, n=50), not Poisson lambda as the old caption and the A3 comment say
@@ -15,7 +15,7 @@ fig02_meanfield_fitted:
   script: figures/fig02_meanfield_fitted.py
   inputs: [data/meanfield_inputs_textbook.npz, data/meanfield_inputs_iML1515.npz]   # pmfs + Zipf fit; fixed point computed in the script (~40 s/model, no model, no FBA)
   outputs: [out/paper/fig02_meanfield_fitted.pdf, out/paper/fig02_meanfield_fitted.png]
-  replaces: [results/analytical_model_fitted_textbook.png, results/analytical_model_fitted_iML1515.png]   # notebook cell B2d (both notebooks)
+  replaces: [archive:results/analytical_model_fitted_textbook.png, archive:results/analytical_model_fitted_iML1515.png]   # notebook cell B2d (both notebooks)
   used_in: {paper: fig:analytical_fitted, slides: [4]}
   size: paper_full
   note: old caption calls the synthetic substrate pmf "Poisson"; it is the fixed pmf [0, .3, .5, .2]
@@ -24,7 +24,7 @@ fig03_complexity:
   script: figures/fig03_complexity.py
   inputs: [data/complexity_textbook.npz, data/complexity_iML1515.npz, data/mu_iML1515.npz]
   outputs: [out/paper/fig03_complexity.pdf, out/paper/fig03_complexity.png]
-  replaces: results/complexity_both.png   # notebook cell B6b (both notebooks)
+  replaces: archive:results/complexity_both.png   # notebook cell B6b (both notebooks)
   used_in: {paper: fig:complexity, slides: [5]}
   size: paper_full
 
@@ -32,7 +32,7 @@ fig04_richness:
   script: figures/fig04_richness.py
   inputs: [data/richness_ec_core.npz, data/richness_iML1515.npz]
   outputs: [out/paper/fig04_richness.pdf, out/paper/fig04_richness.png]
-  replaces: [results/richness_ec_core.png, results/richness_iML1515.png]   # notebook cell B7 (both notebooks)
+  replaces: [archive:results/richness_ec_core.png, archive:results/richness_iML1515.png]   # notebook cell B7 (both notebooks)
   used_in: {paper: fig:richness, slides: [6]}
   size: paper_full
 
@@ -40,7 +40,7 @@ fig05_phase:
   script: figures/fig05_phase.py
   inputs: [data/joint_ec_core.npz, data/joint_iML1515_zoomed.npz]   # `--full` draft also reads data/joint_iML1515.npz
   outputs: [out/paper/fig05_phase.pdf, out/paper/fig05_phase.png]
-  replaces: [results/joint_ec_core.png, results/joint_iML1515.png, results/joint_iML1515_zoomed.png]   # notebook cell B8 (both notebooks); zoomed grid has no cell
+  replaces: [archive:results/joint_ec_core.png, archive:results/joint_iML1515.png, archive:results/joint_iML1515_zoomed.png]   # notebook cell B8 (both notebooks); zoomed grid has no cell
   used_in: {paper: fig:phase, slides: []}
   size: paper_full
   note: full-range iML1515 row dropped (one colour outside phi > 0.98); render it with `python figures/fig05_phase.py --full`
@@ -49,7 +49,7 @@ fig06_random_outcomes:
   script: figures/fig06_random_outcomes.py
   inputs: [data/random_ensemble_1000.npz]
   outputs: [out/paper/fig06_random_outcomes.pdf, out/paper/fig06_random_outcomes.png]
-  replaces: results/random_outcomes_1000.png   # Random_Network_Comparisons nb cell 6 (plot_failure_summary, cell 4)
+  replaces: archive:results/random_outcomes_1000.png   # Random_Network_Comparisons nb cell 6 (plot_failure_summary, cell 4)
   used_in: {paper: fig:random, slides: []}   # TODO confirm label / slide number
   size: paper_full
 
@@ -57,7 +57,7 @@ fig07_random_structure:
   script: figures/fig07_random_structure.py
   inputs: [data/random_structure_iML1515.npz]   # saved layout + node classes; no networkx/cobra needed
   outputs: [out/paper/fig07_random_structure.pdf, out/paper/fig07_random_structure.png]
-  replaces: results/random_vs_real_structure.png   # Random_Network_Comparisons nb cell 2
+  replaces: archive:results/random_vs_real_structure.png   # Random_Network_Comparisons nb cell 2
   used_in: {paper: fig:random_structure, slides: []}   # TODO confirm label / slide number
   size: paper_full
   note: flow-zone colours changed (source purple, sink orange-brown, isolated near-black) so green/orange/red keep their fig06 meanings; ~2.6 MB because the node/edge layers are rasterized at 300 dpi
@@ -66,7 +66,7 @@ fig08_targeted:
   script: figures/fig08_targeted.py
   inputs: [data/targeted_iML1515.npz, data/complexity_iML1515.npz]   # uniform random = complexity nstar_fba (B4, 100 reps)
   outputs: [out/paper/fig08_targeted.pdf, out/paper/fig08_targeted.png]
-  replaces: results/ordered_percolation_iML1515.png   # notebook cell C1 (iML nb, Targeted_Perc nb)
+  replaces: archive:results/ordered_percolation_iML1515.png   # notebook cell C1 (iML nb, Targeted_Perc nb)
   used_in: {paper: fig:targeted, slides: [8]}
   size: paper_full
 
@@ -74,7 +74,7 @@ figA1_degree_distributions:
   script: figures/figA1_degree_distributions.py
   inputs: [data/meanfield_inputs_textbook.npz, data/meanfield_inputs_iML1515.npz]   # deg_*, pl_ccdf_*, deg_fits
   outputs: [out/paper/figA1_degree_distributions.pdf, out/paper/figA1_degree_distributions.png]
-  replaces: [results/degree_distributions_textbook.png, results/degree_distributions_iML1515.png]   # notebook cell B2b (both notebooks)
+  replaces: [archive:results/degree_distributions_textbook.png, archive:results/degree_distributions_iML1515.png]   # notebook cell B2b (both notebooks)
   used_in: {paper: appendix, slides: []}
   size: paper_full
   note: power-law tail fits only (user decision); lognormal fits dropped (iML fits did not converge). PL vs LN LR numbers printed for the caption
@@ -83,7 +83,7 @@ figA2_zipf_fit:
   script: figures/figA2_zipf_fit.py
   inputs: [data/meanfield_inputs_textbook.npz, data/meanfield_inputs_iML1515.npz]   # prod_all, zipf_*, sub_pmf, f_supplied; S(phi) computed in the script (~10 s, no FBA)
   outputs: [out/paper/figA2_zipf_fit.pdf, out/paper/figA2_zipf_fit.png]
-  replaces: [results/zipf_fit_textbook.png, results/zipf_fit_iML1515.png]   # notebook cell B2c (both notebooks)
+  replaces: [archive:results/zipf_fit_textbook.png, archive:results/zipf_fit_iML1515.png]   # notebook cell B2c (both notebooks)
   used_in: {paper: appendix, slides: []}
   size: paper_full
 
@@ -104,7 +104,7 @@ data/meanfield_inputs_textbook.npz: &meanfield_inputs
          deg_names, fit_modes, fit_cols, deg_fits, deg_0, deg_1, deg_2, deg_3,
          pl_ccdf_0, pl_ccdf_1, pl_ccdf_2, pl_ccdf_3,                                # B2b (deg_fits[distribution, mode, column])
          cobra_version, numpy_version, scipy_version, networkx_version, powerlaw_version]
-  note: checked against the B2/B2c printouts and results/degree_fits_<model>.csv (all match)
+  note: checked against the B2/B2c printouts and data/degree_fits_<model>.csv (all match)
 data/meanfield_inputs_iML1515.npz: *meanfield_inputs
 
 data/random_ensemble_1000.npz:

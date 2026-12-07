@@ -1,7 +1,7 @@
 """Fig. 1 (fig:analytical_mdl): mean-field AND-OR model on synthetic degree distributions.
 
 Ported from ECcore notebook cell A3 "# Theory on example degree distributions"
-(was results/EC_Core_mean_field_percolation.png = results/analytical_model.png).
+(was archive:results/EC_Core_mean_field_percolation.png = archive:results/analytical_model.png).
 
 No model and no FBA: the inputs are the synthetic pmfs below, and the mean-field
 fixed point (percfba.meanfield, cell A2) is cheap, so it is computed here instead of

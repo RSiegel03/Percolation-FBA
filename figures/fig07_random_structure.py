@@ -1,7 +1,7 @@
 """Fig. 7 (fig:random_structure): real vs one degree-preserving randomized iML1515.
 
 Ported from Random_Network_Comparisons nb cell 2 (draw_*_panel; was
-results/random_vs_real_structure.png). Reads only random_structure_iML1515.npz, which
+archive:results/random_vs_real_structure.png). Reads only random_structure_iML1515.npz, which
 scripts/compute_random_structure.py made (fixed seeds, saved layout); no FBA here,
 no networkx needed.
 

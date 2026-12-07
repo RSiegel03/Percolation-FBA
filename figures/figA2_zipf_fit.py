@@ -1,7 +1,7 @@
 """Fig. A2 (appendix): Zipf fit of the producers-per-metabolite distribution.
 
 Ported from notebook cell B2c (iML nb cell 15, ECcore nb); was
-results/zipf_fit_{textbook,iML1515}.png. Producer pmf model (A3's Zipf plus a
+archive:results/zipf_fit_{textbook,iML1515}.png. Producer pmf model (A3's Zipf plus a
 spike at K = 0):
   P(K=0) = p0,  P(K=j) = (1 - p0) j^-alpha / H(n, alpha),  j = 1..n
 with p0 = fraction of metabolites with no internal producer, n = max K and the
