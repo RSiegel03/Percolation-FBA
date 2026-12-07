@@ -1,0 +1,57 @@
+[     0.0s] textbook: loading model (no FBA)
+Set parameter Username
+Set parameter LicenseID to value 2773321
+Academic license - for non-commercial use only - expires 2027-02-01
+[     0.1s]   internal reactions           73  nb 73  OK
+[     0.1s]   exchanges                    20  nb 20  OK
+[     0.1s]   mean substrates/reaction     1.13  nb 1.13  OK
+[     0.1s]   mean producers/metabolite    2.25  nb 2.25  OK
+[     0.1s]   f_supplied                   0.300  nb 0.300  OK
+[     0.1s]   k (non-currency)             12  nb 12  OK
+[     0.1s]   k == K_PRECURSORS            12  nb 12  OK
+[     0.1s]   k_all                        16  nb 16  OK
+[     0.1s]   p0                           0.083  nb 0.083  OK
+[     0.1s]   Zipf n                       10  nb 10  OK
+[     0.1s]   Zipf alpha                   1.36  nb 1.36  OK
+[     0.1s]   Zipf alpha SE                0.18  nb 0.18  OK
+[     0.1s]   n=10 (alpha, se, dropped)    ('1.359', '0.179', 0)
+[     0.1s]   powerlaw fits (B2b)
+[     0.2s]   B2b metabolite degree (all)         tail (KS xmin)  OK
+[     0.2s]   B2b metabolite degree (all)         whole (xmin=1)  OK
+[     0.2s]   B2b metabolite degree (no currency) tail (KS xmin)  OK
+[     0.2s]   B2b metabolite degree (no currency) whole (xmin=1)  OK
+[     0.2s]   B2b producers per metabolite        tail (KS xmin)  OK
+[     0.2s]   B2b producers per metabolite        whole (xmin=1)  OK
+[     0.2s]   B2b reaction degree                 tail (KS xmin)  OK
+[     0.2s]   B2b reaction degree                 whole (xmin=1)  OK
+[     0.2s] wrote /home/rseag/UVM/F26/MOCS1/Final_Project/Code/meanfield_inputs_textbook.npz
+[     0.2s] iML1515: loading model (no FBA)
+[    25.7s]   internal reactions           2372  nb 2372  OK
+[    25.7s]   exchanges                    331  nb 331  OK
+[    25.7s]   mean substrates/reaction     1.23  nb 1.23  OK
+[    25.7s]   mean producers/metabolite    2.35  nb 2.35  OK
+[    25.7s]   f_supplied                   0.176  nb 0.176  OK
+[    25.7s]   k (non-currency)             61  nb 61  OK
+[    25.7s]   k == K_PRECURSORS            61  nb 61  OK
+[    25.7s]   k_all                        66
+[    25.7s]   p0                           0.035  nb 0.035  OK
+[    25.7s]   Zipf n                       303  nb 303  OK
+[    25.7s]   Zipf alpha                   2.156  nb 2.156  OK
+[    25.7s]   Zipf alpha SE                0.030  nb 0.030  OK
+[    25.7s]   n=10 (alpha, se, dropped)    ('2.033', '0.040', 42)  nb ('2.033', '0.040', 42)  OK
+[    25.7s]   n=20 (alpha, se, dropped)    ('2.090', '0.035', 14)  nb ('2.090', '0.035', 14)  OK
+[    25.7s]   n=50 (alpha, se, dropped)    ('2.140', '0.032', 6)  nb ('2.140', '0.032', 6)  OK
+[    25.7s]   n=303 (alpha, se, dropped)   ('2.156', '0.030', 0)  nb ('2.156', '0.030', 0)  OK
+[    25.7s]   powerlaw fits (B2b)
+[    26.2s]   B2b metabolite degree (all)         tail (KS xmin)  OK
+[    26.2s]   B2b metabolite degree (all)         whole (xmin=1)  OK
+[    26.2s]   B2b metabolite degree (no currency) tail (KS xmin)  OK
+[    26.2s]   B2b metabolite degree (no currency) whole (xmin=1)  OK
+[    26.2s]   B2b producers per metabolite        tail (KS xmin)  OK
+[    26.2s]   B2b producers per metabolite        whole (xmin=1)  OK
+[    26.2s]   B2b reaction degree                 tail (KS xmin)  OK
+[    26.2s]   B2b reaction degree                 whole (xmin=1)  OK
+[    26.2s] wrote /home/rseag/UVM/F26/MOCS1/Final_Project/Code/meanfield_inputs_iML1515.npz
+[    26.3s] textbook: CHECK PASSED
+[    26.3s] iML1515: CHECK PASSED
+exit 0

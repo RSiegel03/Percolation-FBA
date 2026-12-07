@@ -20,7 +20,7 @@ from scipy import stats
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from percfba import style, paths  # noqa: E402
-from figures.fig03_complexity import wilson, p_grow  # noqa: E402
+from percfba.sweeps import wilson, p_grow  # noqa: E402
 
 XLIM = (0.90, 1.0)  # C1 zoom: collapse region
 # metric name in the npz -> (style.C["targeting"] key, label)

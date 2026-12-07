@@ -3,6 +3,24 @@
 # never run FBA. (The .npz files still sit at the repo root; percfba.paths.data()
 # also looks in data/, where they move during cleanup.)
 
+fig01_meanfield_synthetic:
+  script: figures/fig01_meanfield_synthetic.py
+  inputs: []   # synthetic pmfs; mean-field fixed point computed in the script (~30 s, no model, no FBA)
+  outputs: [out/paper/fig01_meanfield_synthetic.pdf, out/paper/fig01_meanfield_synthetic.png]
+  replaces: [results/analytical_model.png, results/EC_Core_mean_field_percolation.png]   # ECcore nb cell A3
+  used_in: {paper: fig:analytical_mdl, slides: []}
+  size: paper_full
+  note: producers are Zipf(alpha, n=50), not Poisson lambda as the old caption and the A3 comment say
+
+fig02_meanfield_fitted:
+  script: figures/fig02_meanfield_fitted.py
+  inputs: [meanfield_inputs_textbook.npz, meanfield_inputs_iML1515.npz]   # pmfs + Zipf fit; fixed point computed in the script (~40 s/model, no model, no FBA)
+  outputs: [out/paper/fig02_meanfield_fitted.pdf, out/paper/fig02_meanfield_fitted.png]
+  replaces: [results/analytical_model_fitted_textbook.png, results/analytical_model_fitted_iML1515.png]   # notebook cell B2d (both notebooks)
+  used_in: {paper: fig:analytical_fitted, slides: [4]}
+  size: paper_full
+  note: old caption calls the synthetic substrate pmf "Poisson"; it is the fixed pmf [0, .3, .5, .2]
+
 fig03_complexity:
   script: figures/fig03_complexity.py
   inputs: [complexity_textbook.npz, complexity_iML1515.npz, mu_iML1515.npz]
@@ -42,3 +60,16 @@ targeted_iML1515.npz:
   log: scripts/compute_targeted_iML1515.log
   keys: [metrics, nstar, N, n_reps, alpha, pareto_shape, seed, cobra_version, numpy_version, networkx_version, solver]
   note: C1 never saved its thresholds; recomputed once (user-authorized) and checked against the C1 printout
+
+meanfield_inputs_textbook.npz: &meanfield_inputs
+  script: scripts/compute_meanfield_inputs.py   # model graph + degree counts only, NO FBA; run in a fresh M3 process (needs powerlaw)
+  log: scripts/compute_meanfield_inputs.log
+  keys: [model_id, n_internal, n_exchanges, n_non_currency, n_halves,
+         sub_pmf, prod_pmf, f_supplied, k, k_all,                                  # B2
+         prod_all, prod_met_ids, zipf_alpha, zipf_alpha_se, zipf_n, zipf_p0,
+         zipf_prod_pmf, zipf_sens,                                                  # B2c (zipf_sens rows: n, alpha, se, dropped)
+         deg_names, fit_modes, fit_cols, deg_fits, deg_0, deg_1, deg_2, deg_3,
+         pl_ccdf_0, pl_ccdf_1, pl_ccdf_2, pl_ccdf_3,                                # B2b (deg_fits[distribution, mode, column])
+         cobra_version, numpy_version, scipy_version, networkx_version, powerlaw_version]
+  note: checked against the B2/B2c printouts and results/degree_fits_<model>.csv (all match)
+meanfield_inputs_iML1515.npz: *meanfield_inputs

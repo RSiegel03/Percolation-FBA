@@ -20,9 +20,10 @@ from scipy import stats
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from percfba import style, paths  # noqa: E402
+from percfba.meanfield import K_PRECURSORS  # noqa: E402
+from percfba.sweeps import wilson, p_grow  # noqa: E402
 
 MODELS = ["textbook", "iML1515"]
-K_PRECURSORS = {"textbook": 12, "iML1515": 61}  # non-currency biomass precursors k (B2 output)
 XLIM = {"textbook": (0.0, 1.0), "iML1515": (0.95, 1.0)}  # zoom the genome-scale model
 HIST_BINS = {"textbook": 31, "iML1515": 21}
 
@@ -35,18 +36,6 @@ def inputs():
         except FileNotFoundError:
             pass
     return files
-
-
-def wilson(p, n, z=1.96):
-    p = np.asarray(p, float)
-    c = (p + z**2 / (2 * n)) / (1 + z**2 / n)
-    h = z * np.sqrt(p * (1 - p) / n + z**2 / (4 * n**2)) / (1 + z**2 / n)
-    return c - h, c + h
-
-
-def p_grow(nstar, n_total, grid):
-    keep = np.floor(np.asarray(grid) * n_total + 1e-9)
-    return (keep[None, :] >= np.asarray(nstar)[:, None]).mean(axis=0)
 
 
 def load(m):

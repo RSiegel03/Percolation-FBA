@@ -17,7 +17,8 @@ import matplotlib.pyplot as plt
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from percfba import style, paths  # noqa: E402
-from figures.fig03_complexity import K_PRECURSORS, wilson, p_grow  # noqa: E402
+from percfba.meanfield import K_PRECURSORS  # noqa: E402
+from percfba.sweeps import wilson, p_grow  # noqa: E402
 
 MODELS = ["textbook", "iML1515"]
 NPZ = {"textbook": "richness_ec_core.npz", "iML1515": "richness_iML1515.npz"}
