@@ -18,3 +18,12 @@ fig04_richness:
   replaces: [results/richness_ec_core.png, results/richness_iML1515.png]   # notebook cell B7 (both notebooks)
   used_in: {paper: fig:richness, slides: [6]}
   size: paper_full
+
+fig05_phase:
+  script: figures/fig05_phase.py
+  inputs: [joint_ec_core.npz, joint_iML1515_zoomed.npz]   # `--full` draft also reads joint_iML1515.npz
+  outputs: [out/paper/fig05_phase.pdf, out/paper/fig05_phase.png]
+  replaces: [results/joint_ec_core.png, results/joint_iML1515.png, results/joint_iML1515_zoomed.png]   # notebook cell B8 (both notebooks); zoomed grid has no cell
+  used_in: {paper: fig:phase, slides: []}
+  size: paper_full
+  note: full-range iML1515 row dropped (one colour outside phi > 0.98); render it with `python figures/fig05_phase.py --full`
