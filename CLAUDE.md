@@ -42,7 +42,8 @@ Each figure script takes a few seconds. To view a result, open the PNG in `out/p
 - **Don't edit or delete the notebooks or `results/`.** Cleanup is planned but needs explicit approval first. That covers moving `.npz` files to `data/`, pointing the tex at `out/paper`, and archiving old files.
 - Figure scripts never call `plt.savefig`. Save only through `style.save_fig(fig, name, target, inputs=...)`, which records the git hash and the input files.
 - Work one figure at a time. Render it, compare it with the matching `results/` PNG, show the user, and wait for approval before starting the next.
-- `network_pipeline.ipynb` was deleted in git before this work began. Leave it alone.
+- `network_pipeline.ipynb` is not needed; its functions are in `percfba/model.py`. The user approved deleting the stray copy on 2026-12-07, and git history keeps the old version.
+- Run cobra/Gurobi compute scripts in a fresh M3 conda process (anaconda base has only GLPK). See the progress memory for the exact `env -i` command.
 
 ## Writing a figure script
 
@@ -61,9 +62,18 @@ Style conventions:
 
 ## Status
 
-Branch `figure-refactor`. fig03 and fig04 are done and approved. Next is `fig05_phase`, ported from B8 with the three `joint_*.npz` files. After that come fig08_targeted, fig01/02, the appendix figures, then fig06/07. See plan §7–8.
+Branch `figure-refactor` (as of 2026-12-07). Done and committed: fig01, fig03, fig04, fig05, fig08, `percfba/{model,meanfield,sweeps}.py`, `scripts/compute_meanfield_inputs.py` and `meanfield_inputs_*.npz` (last commit e5ad51a).
+
+Remaining steps, in order (one figure at a time, show each and wait for approval):
+1. **fig02_meanfield_fitted**: rendered with the user's medium labels ("glc. min. medium" on the map, "Glucose Min. Medium" in the legend). Open questions: lower the symlog `linthresh` (the kink at 1e-5 is a scale artifact); the core `f_supplied` = 0.30 line sits on the top edge of panel (c); the caption must say k = 61 is the non-currency precursors (`k_all` = 66). Commit once approved.
+2. **figA1_degree_distributions** (B2b, both models): reads `deg_*` and `pl_ccdf_*` from `meanfield_inputs_*.npz`. Plot only the power-law fits (user decision: the PL vs lognormal comparison is not significant). Replaces `results/degree_distributions_*.png`.
+3. **figA2_zipf_fit** (B2c, both models): reads `prod_all`, `zipf_*` and `zipf_sens`. Replaces `results/zipf_fit_*.png`.
+4. **fig06_random_outcomes**: the 1,000-run results are written out as lists in cell 6 of `MOCS1_Project_Random_Network_Comparisons.ipynb` (`SAVED_1000_CAT_IDX`, `SAVED_1000_MISSING_PATHS`, `SAVED_1000_MISSING_SV0`; core = all "grows", n_prec 16, iML n_prec 66). Write a small script that extracts them into `random_ensemble_1000.npz` (no FBA), and show it before running. Replaces `results/random_outcomes_1000.png`.
+5. **fig07_random_structure** (notebook cell 2): the structure statistics and graph layout were never saved. This needs a compute script (graph statistics only, no FBA) with a fixed seed and saved positions. Ask before running it; run it in a fresh M3 process.
+6. **Slides** → `out/slides/`: `s04_theory` (fig02 panel functions, `target="slides"`) and `s05_complexity` (fig03 panels a, b, e, f). `figures/slides/` is empty.
+7. **Cleanup, which needs explicit approval**: move the `.npz` files to `data/`, point the tex at `out/paper/*.pdf`, rebuild slides 4–8 and archive the old `results/` copies and early notebooks.
+8. **Tex captions**: fix the `analytical_mdl` caption to say Zipf α, not Poisson λ (already drafted). Add the caption numbers that the figure scripts print (fig03 mean ± SD, fig04 f*, fig05 thresholds, fig08 Mann–Whitney p, fig02 fit table).
 
 Known content issues:
-- The `analytical_mdl` caption says Poisson λ, but the figure shows Zipf α.
-- The lognormal degree fits did not converge (μ ≈ −993).
-- The full-range iML joint heatmap is nearly a single color.
+- The lognormal degree fits did not converge (μ ≈ −993). This no longer matters, because figA1 plots only the power-law fits.
+- The full-range iML joint heatmap was nearly a single color, so fig05 drops it (`--full` renders it as a draft).
