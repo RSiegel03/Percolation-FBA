@@ -1,0 +1,12 @@
+# Figure manifest: how each figure is made and where it is used.
+# Paths are relative to the repo root. `inputs` are cached results; figure scripts
+# never run FBA. (The .npz files still sit at the repo root; percfba.paths.data()
+# also looks in data/, where they move during cleanup.)
+
+fig03_complexity:
+  script: figures/fig03_complexity.py
+  inputs: [complexity_textbook.npz, complexity_iML1515.npz, mu_iML1515.npz]
+  outputs: [out/paper/fig03_complexity.pdf, out/paper/fig03_complexity.png]
+  replaces: results/complexity_both.png   # notebook cell B6b (both notebooks)
+  used_in: {paper: fig:complexity, slides: [5]}
+  size: paper_full
