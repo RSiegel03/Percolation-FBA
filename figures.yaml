@@ -27,3 +27,18 @@ fig05_phase:
   used_in: {paper: fig:phase, slides: []}
   size: paper_full
   note: full-range iML1515 row dropped (one colour outside phi > 0.98); render it with `python figures/fig05_phase.py --full`
+
+fig08_targeted:
+  script: figures/fig08_targeted.py
+  inputs: [targeted_iML1515.npz, complexity_iML1515.npz]   # uniform random = complexity nstar_fba (B4, 100 reps)
+  outputs: [out/paper/fig08_targeted.pdf, out/paper/fig08_targeted.png]
+  replaces: results/ordered_percolation_iML1515.png   # notebook cell C1 (iML nb, Targeted_Perc nb)
+  used_in: {paper: fig:targeted, slides: [8]}
+  size: paper_full
+
+# Cached data that a one-off compute script made (not a notebook cell).
+targeted_iML1515.npz:
+  script: scripts/compute_targeted_iML1515.py   # reruns C1 (FBA, Gurobi); run with the M3 conda env
+  log: scripts/compute_targeted_iML1515.log
+  keys: [metrics, nstar, N, n_reps, alpha, pareto_shape, seed, cobra_version, numpy_version, networkx_version, solver]
+  note: C1 never saved its thresholds; recomputed once (user-authorized) and checked against the C1 printout
