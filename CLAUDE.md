@@ -50,6 +50,19 @@ Fresh clone: the full-resolution `out/paper/*.{pdf,png}` are not in git, and the
 
 Re-running a script also rewrites the tracked `out/paper/lowres/*`, which then differ only in metadata (the git hash `save_fig` stores). Discard that churn with `git checkout -- out/paper/lowres` unless a figure really changed.
 
+## Graphify (local code graph)
+
+A local graphify index lives in `graphify-out/` (git-ignored) and is served by the `graphify` MCP server
+(local scope, stdio; tools such as `query_graph`, `get_neighbors`, `affected`, `list_prs`, `get_pr_impact`, `triage_prs`).
+It covers the `.py`, `.md` and `.yaml` files, not the notebooks or `.npz`.
+- Git hooks in `.git/hooks` (`post-merge`, `post-rewrite`, `pre-push` → `graphify-reindex.sh`) re-index in the background
+  with no LLM on every local pull and push. Log: `~/.cache/graphify-rebuild.log`. Skip once with `GRAPHIFY_SKIP_HOOK=1`.
+- Saved community labels survive re-indexing when a community is unchanged. To name new communities with Claude Haiku:
+  `GRAPHIFY_BACKEND=claude-cli GRAPHIFY_CLAUDE_CLI_MODEL=haiku graphify label . --missing-only`.
+- Repository memory: after a graph question whose answer turned out useful, wrong or a dead end, record it with
+  `graphify save-result --question "..." --answer "..." --nodes <labels> --outcome useful|dead_end|corrected [--correction "..."]`.
+  `graphify reflect --graph graphify-out/graph.json` summarizes these into `graphify-out/reflections/LESSONS.md`.
+
 ## Hard rules
 
 - **Never run FBA sweeps** (notebook cells B4, B5, B7, B8, C1 or the random ensemble). They take hours, and the cached `.npz` files are authoritative. If a figure needs data that was never saved (for example the C1 thresholds or the random-ensemble DataFrames), ask before computing anything.

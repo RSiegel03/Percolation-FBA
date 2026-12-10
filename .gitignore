@@ -6,3 +6,6 @@ __pycache__/
 # Full-resolution figures stay local; the repo tracks the low-res copies in out/*/lowres/
 out/*/*.pdf
 out/*/*.png
+
+# graphify knowledge graph (local index, rebuilt by .git/hooks on push/pull)
+graphify-out/
