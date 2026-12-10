@@ -133,7 +133,7 @@ def plot(axes, models=MODELS, panels=PANELS, legend="below"):
     """Draw rows = models, cols = panels into a 2-D array of axes. Returns the loaded data.
 
     legend="below": one legend under each column (bottom row's handles; the rows
-    share line meanings). legend=True: a legend inside every panel (slides).
+    share line meanings). legend=True: a legend inside every panel.
     """
     rs = []
     last = len(models) - 1

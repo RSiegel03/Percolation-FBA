@@ -9,3 +9,5 @@ out/*/*.png
 
 # graphify knowledge graph (local index, rebuilt by .git/hooks on push/pull)
 graphify-out/
+CLAUDE.md
+

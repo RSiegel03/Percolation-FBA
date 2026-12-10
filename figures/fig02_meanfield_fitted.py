@@ -127,7 +127,7 @@ def plot(axes, models=MODELS, legend="below"):
     """Rows = models into a (len(models), 3) axes array. Returns (data, last mesh).
 
     legend="below": legends under columns (a), (b) on the bottom row only.
-    legend=True: a legend inside each line panel (slides).
+    legend=True: a legend inside each line panel.
     """
     rs, last = [], len(models) - 1
     for row, m in enumerate(models):

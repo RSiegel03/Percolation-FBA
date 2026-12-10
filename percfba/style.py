@@ -3,7 +3,7 @@
 Every figure script does:
 
     from percfba import style
-    style.use("paper")                     # or "slides"
+    style.use("paper")
     fig, ax = plt.subplots(figsize=style.size("paper_full", aspect=0.5))
     ...
     style.save_fig(fig, "fig03_complexity", target="paper", inputs=[...])
@@ -22,8 +22,8 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "out"
 
 # ---------------------------------------------------------------- sizes (inches)
-# paper: single column 3.4 in / full width 7.0 in; slides: 13.33 x 7.5 in canvas
-WIDTH = {"paper_full": 7.0, "paper_half": 3.4, "slide_full": 12.0, "slide_half": 5.8}
+# paper: single column 3.4 in / full width 7.0 in
+WIDTH = {"paper_full": 7.0, "paper_half": 3.4}
 
 
 def size(width: str, aspect: float) -> tuple[float, float]:
@@ -60,19 +60,13 @@ RC = {
         "xtick.minor.size": 1.5, "ytick.minor.size": 1.5,
         "legend.handlelength": 1.6, "legend.borderpad": 0.3, "legend.labelspacing": 0.25,
     },
-    "slides": {
-        **_BASE,
-        "font.size": 16, "axes.labelsize": 16, "axes.titlesize": 16,
-        "xtick.labelsize": 14, "ytick.labelsize": 14, "legend.fontsize": 13,
-        "lines.linewidth": 2.0, "axes.linewidth": 1.0,
-    },
 }
-DPI = {"paper": 300, "slides": 200}
+DPI = {"paper": 300}
 # Full-resolution files (out/<target>/*) are gitignored; a copy at LOWRES_DPI goes to
 # out/<target>/lowres/ and is what the repo tracks. In PDFs only rasterized artists
 # (e.g. fig07's node/edge layers) depend on the dpi; vector content is unchanged.
 LOWRES_DPI = 100
-FORMATS = {"paper": ("pdf", "png"), "slides": ("png",)}
+FORMATS = {"paper": ("pdf", "png")}
 
 # ---------------------------------------------------------------- colors: one meaning each
 C = {
@@ -111,7 +105,7 @@ LABEL = {
 
 # ---------------------------------------------------------------- helpers
 def use(target: str) -> None:
-    """Reset matplotlib and apply the rcParams for 'paper' or 'slides'."""
+    """Reset matplotlib and apply the rcParams for a target (only 'paper')."""
     mpl.rcdefaults()
     mpl.rcParams.update(RC[target])
 

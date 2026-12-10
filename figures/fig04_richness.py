@@ -51,7 +51,7 @@ def summary(r):
 
 # ---------------------------------------------------------------- panel
 def panel_pgrow(a, r, legend=True):
-    """legend: True = inside the panel (slides), False = none (paper uses a figure legend)."""
+    """legend: True = inside the panel, False = none (paper uses a figure legend)."""
     lo, hi = r["ci"]
     a.fill_between(r["fs"], lo, hi, color=style.C["fba"], alpha=style.C["ci_alpha"], lw=0,
                    label="95% CI")
