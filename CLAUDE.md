@@ -75,7 +75,7 @@ Style conventions:
 
 ## CLEANUP STAGES
 
-Cleanup continues on branch `figure-refactor` (merged into `main` once after Stage D; merge again when the cleanup is finished). All ten paper figures are committed. Work through the stages in order A (done) → D (done) → B (`paper_edits.md` written; waiting for the user to apply it in Overleaf and answer its FLAG items) → **E**. Do one stage per session, make one commit per stage, and show the user the diff summary before each commit. Slides (`out/slides/`, pptx) are out of scope.
+Cleanup continues on branch `figure-refactor` (merged into `main` once after Stage D; merge again when the cleanup is finished). All ten paper figures are committed. Work through the stages in order A (done) → D (done) → B (`paper_edits.md` written; waiting for the user to apply it in Overleaf and answer its FLAG items) → **E** → F (replace the notebooks; needs the user's go-ahead). Do one stage per session, make one commit per stage, and show the user the diff summary before each commit. Slides (`out/slides/`, pptx) are out of scope.
 
 User decisions (2026-12-07):
 - Q1, old files: **delete them with `git rm`**, not an in-repo `archive/`. Before deleting, create a branch `archive` from the current `main` tip (`git branch archive main`), so `main`'s copy stays reachable as the archive. Check first that the files to delete exist on `main` (`git ls-tree -r --name-only main`). Anything that exists only on `figure-refactor` would be lost from the archive, so flag it. After cleanup, `figure-refactor` merges into `main`. Don't push or merge without asking.
@@ -137,3 +137,63 @@ Recommended workflow (the tex is only in Overleaf; the user still has to confirm
   fig02 is committed.
 - **figures.yaml:** replace the TODO paper labels and slide numbers for fig06 and fig07
   with the real ones once the user confirms them.
+
+### Stage F: remove reliance on the three notebooks (TODO, not started)
+Goal: every piece of code and knowledge in `MOCS1_Project_Percolation_Sims_{ECcore,iML}.ipynb` and
+`MOCS1_Project_Random_Network_Comparisons.ipynb` lives in `percfba/`, `scripts/` or docs, so the
+notebooks can be `git rm`'d. Review found (2026-12-10) that they are **not yet redundant**. Start by showing the
+user this list and asking which tasks to do. Each task is a copy of code only: the Hard rules still apply, so
+**never run a sweep** to test a port. Leave the notebooks unedited until F7.
+
+Already ported (no work needed): cell 1 helpers → `percfba/sweeps.py`; A2, B2 → `percfba/meanfield.py`;
+B0/B1 → `percfba/model.py`; A3 → fig01; B2b/B2c/B2d → `scripts/compute_meanfield_inputs.py` (checks against
+hard-coded `EXPECTED` values and `data/degree_fits_*.csv`, not the notebook) + figA1/figA2/fig02; B6b → fig03;
+B7/B8 plots → fig04/fig05; C1 → `scripts/compute_targeted_iML1515.py` + fig08; Random nb cells 0/2 →
+`percfba/randomize.py` + `scripts/compute_random_structure.py` + fig07; Random nb cell 6 plot → fig06.
+
+- [ ] **F1. FBA sweeps → `percfba/sweeps.py`** (the docstring already says "The sweeps themselves (B4-B8, C1) move
+  here later"). Copy them as functions that take the `percfba.model.load()` namespace instead of notebook globals:
+  - `essentiality(ns)` (B3): `E_complete`, `E_minimal`, `E_m`. Uses `single_reaction_deletion`.
+  - `complexity_sweep(ns, n_reps=100, seed=1)` (B4): returns `orders, nstar_fba`.
+  - `mu_sweep(ns, orders, nstar, phis_mu=linspace(0,1,51))` (B5). Needs `mu_full` (complete-medium `slim_optimize`).
+  - `richness_sweep(ns, n_reps=100, seed=2)` (B7).
+  - `joint_sweep(ns, n_reps=20, seed=3, n_phi=25, n_f=25)` (B8). The iML notebook used `n_phi=50`, so make it a parameter.
+  - Optional: `logistic_fit` (cell 1). It is used only in B4's printout, not in any figure.
+  - Keep the RNG call order exactly as in the notebook (e.g. B8 draws `order` before `ex_order` in each
+    replicate), so a future rerun reproduces the cached `.npz`.
+  - Check by diffing the function bodies against the notebook cell source (extract with `json` into the
+    scratchpad), not by running them. A tiny smoke test (e.g. `textbook`, `n_reps=2`) still runs FBA: ask first.
+- [ ] **F2. `scripts/compute_sweeps.py <model> <sweep>`**: a CLI wrapper around F1 that writes the same keys and file names as
+  the notebooks (`complexity_*`, `mu_*`, `richness_*`, `joint_*` in `data/`). Note the inconsistent `ec_core` vs
+  `textbook` slug in the richness and joint names. It must refuse to overwrite an existing `data/*.npz` without a
+  `--force` flag. Do not run it. Add the M3 `env -i` run command to its docstring.
+- [ ] **F3. C1 helpers.** Optionally move `get_internal_centrality_scores` and `heavy_tail_removal_order` from
+  `scripts/compute_targeted_iML1515.py` into `percfba/` (e.g. `percfba/targeted.py`). They already live outside the
+  notebook, so this task is only tidying.
+- [ ] **F4. Random ensemble.**
+  - Copy `classify_randomized_runs` (Random nb cell 4) into `percfba/randomize.py`, together with `OUTCOME_CATS`
+    and the open-exchange bounds. Skip the plotting (fig06 replaces it).
+  - Add `scripts/compute_random_ensemble.py` (seeds 0..999, not run).
+  - **`scripts/extract_random_ensemble.py` reads the notebook JSON (cell 6) as its input.** Before F7, decouple it.
+    Ask the user which way:
+    - (a) save cell 6's lists to a plain data file (e.g. `data/random_ensemble_1000_lists.json`) and point
+      the script at it;
+    - (b) mark the script as historical and have it read `git show archive:MOCS1_Project_Random_Network_Comparisons.ipynb`.
+  - `data/random_ensemble_1000.npz` already exists and stays the source of truth.
+- [ ] **F5. Keep the notebooks' knowledge.** Copy the markdown "Notes" cells to a tracked doc (e.g.
+  `docs/notebook_notes.md`): B2b, B2c and B2d for both models, plus Random nb cell 7 "Takeaways" (24.7% grow,
+  64.1% have paths, source drop 11.6% → 1.9%, …). Add the key printed outputs too (B1 growth rates, B3 `E`/`E_m`,
+  B4 φ* and the theory gap Δ, B7 f*), copied from the saved cell outputs, not recomputed. Cross-check against
+  `paper_edits.md` and the captions.
+- [ ] **F6. Provenance.** Docstrings in `percfba/*.py` and `scripts/*.py` cite notebook cells ("copied from
+  ...ipynb cell N"). Keep them, but change them to `archive:<notebook>` once F7 is done.
+- [ ] **F7. Delete** (only after the user approves, following the Q1 pattern):
+  - Confirm that the `archive` branch already holds all three notebooks (`git ls-tree --name-only archive | grep ipynb`;
+    true on 2026-12-10). The working ECcore copy differs from HEAD only in notebook metadata, with the same
+    sources and outputs, so nothing is lost.
+  - `git rm` the three notebooks.
+  - Update `README.md` (untracked as of 2026-12-10; ask whether to commit it). Its layout tree and §§ on the
+    notebooks need changing.
+  - In this file, update the Layout table rows and the Hard rules: "Never run FBA sweeps (notebook cells B4 …)"
+    → name the F1/F2 functions; drop "Don't edit the notebooks".
+  - Show the diff summary, then make one commit.
