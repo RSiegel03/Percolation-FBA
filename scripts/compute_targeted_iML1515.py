@@ -14,7 +14,7 @@ Every piece below is copied from MOCS1_Project_Percolation_Sims_iML.ipynb:
   cell 6  model_to_graph, reaction_nodes
   cell 8  B0: model load, `exchanges`, `protected`, `internal`, set_complete_medium, grows_without
   cell 23 N = len(internal)
-  cell 36 get_internal_centrality_scores, heavy_tail_removal_order (verbatim)
+  cell 36 get_internal_centrality_scores, heavy_tail_removal_order (verbatim; now in percfba/targeted.py)
   cell 37 the sweep loop (N_REPS_ORD, ALPHA, PARETO_SHAPE, rng seed 42 created right before it)
 """
 from __future__ import annotations
@@ -30,6 +30,7 @@ import httpx
 from cobra.io.web.load import get_model_from_gzip_sbml
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
 OUT = ROOT / "data" / "targeted_iML1515.npz"
 T0 = time.time()
 
@@ -144,56 +145,8 @@ N = len(internal)
 assert N == 2372, N
 
 
-# ---------------------------------------------------------------- cell 36 (verbatim)
-# Centrality scores on the bipartite graph G (mapped to COBRA internal reaction IDs)
-def get_internal_centrality_scores(G, internal_ids):
-    internal_set = set(internal_ids)
-    # Only score half-reactions belonging to our `internal` list
-    rxn_halves = [
-        n for n in reaction_nodes(G)
-        if G.nodes[n]["source"] in internal_set and G.nodes[n]["ub"] > 0
-    ]
-
-    # Compute graph-level centralities once
-    bc = nx.betweenness_centrality(G, normalized=True)
-    cc_in = nx.closeness_centrality(G)
-    cc_out = nx.closeness_centrality(G.reverse(copy=False))
-
-    raw_metrics = {
-        "Degree": {n: float(G.degree(n)) for n in rxn_halves},
-        "Excess Degree": {n: max(0.0, float(G.degree(n) - 1)) for n in rxn_halves},
-        "Betweenness": {n: float(bc[n]) for n in rxn_halves},
-        "Closeness": {n: 0.5 * (cc_in[n] + cc_out[n]) for n in rxn_halves},
-    }
-
-    # Aggregate reversible halves (_fwd / _rev) back to parent COBRA reaction ID
-    aggregated = {name: {rid: 0.0 for rid in internal_ids} for name in raw_metrics}
-    for name, node_scores in raw_metrics.items():
-        for n, val in node_scores.items():
-            parent_id = G.nodes[n]["source"]
-            # Use max across fwd/rev directions (or sum if preferred)
-            aggregated[name][parent_id] = max(aggregated[name][parent_id], val)
-
-    return aggregated
-
-
-def heavy_tail_removal_order(rxn_ids, score_dict, rng, alpha=2.5, pareto_shape=2.0):
-    """
-    Returns a full permutation of `rxn_ids` ordered for removal:
-    higher-centrality reactions are much more likely to appear FIRST (removed earliest).
-    """
-    vals = np.array([score_dict[r] for r in rxn_ids], dtype=float)
-    if vals.max() > 0:
-        vals = vals / vals.max()
-    eps = 1e-3
-    # In NumPy, the generator method is pareto() instead of paretovariate()
-    pareto_noise = rng.pareto(pareto_shape, size=len(rxn_ids))
-    weights = ((vals + eps) ** alpha) * pareto_noise
-    probs = weights / weights.sum()
-
-    # Sampling all N items without replacement produces a weighted removal order
-    perm_idx = rng.choice(len(rxn_ids), size=len(rxn_ids), replace=False, p=probs)
-    return [rxn_ids[i] for i in perm_idx]
+# ---------------------------------------------------------------- cell 36 -> percfba/targeted.py
+from percfba.targeted import get_internal_centrality_scores, heavy_tail_removal_order  # noqa: E402
 
 
 # ---------------------------------------------------------------- cell 37 (sweep only, no plot)

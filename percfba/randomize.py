@@ -2,7 +2,9 @@
 
 Copied verbatim from MOCS1_Project_Random_Network_Comparisons.ipynb (cell 0: rewiring,
 graph -> cobra model, layout; cell 2: flow zones, step-by-step reachability, biomass
-precursor check). Each block is marked with its source cell. Only the imports changed.
+precursor check; cell 4: OUTCOME_CATS and classify_randomized_runs, the per-seed failure
+classification behind random_ensemble_1000.npz). Each block is marked with its source cell.
+Only the imports changed, except where a block says otherwise.
 `model_to_graph` / `reaction_nodes` are the same as in percfba.model and are imported from there.
 
 cobra is imported inside the functions that need it, so the graph-only code runs without it.
@@ -181,3 +183,121 @@ def check_needed_biomass_metabolites(G, eps=1e-6):
             else:
                 missing.append(p)
     return {"bio_node": bio_node, "needed": needed, "made": made, "missing": missing, "growth": growth, "active_rxns": active_rxns}
+
+
+# cell 0: the notebook's iML1515 source (it cached a local iML1515.json copy of the same model)
+IML_URL = ("https://raw.githubusercontent.com/SysBioChalmers/ecModels/main/"
+           "eciML1515/model/iML1515.xml")
+
+
+def load_iml(url=IML_URL, timeout=60.0):
+    """iML1515 as the random-network notebook loaded it (SysBioChalmers/ecModels SBML)."""
+    import io
+
+    import cobra as cb
+    import httpx
+    text = httpx.get(url, follow_redirects=True, timeout=timeout).text
+    return cb.io.read_sbml_model(io.StringIO(text))
+
+
+# cell 4: OUTCOME_CATS (index order = SAVED_1000_CAT_IDX = random_ensemble_1000.npz *_cat)
+OUTCOME_CATS = [
+    "Grows (Sv = 0 satisfied)",
+    "Fails Sv = 0 Only (Waste Buildup)",
+    "Fails Missing Path (Unreachable)",
+]
+
+
+# cell 4: classify_randomized_runs. Changes from the cell: it returns the list of records
+# (the cell wrapped them in a pandas DataFrame), progress goes through `log`, and `seeds`
+# (default range(n_runs), as in the cell) lets a run be split into chunks.
+def classify_randomized_runs(G_base, protect, n_runs=5, label="", eps=1e-6, seeds=None, log=print):
+    import cobra as cb
+
+    bio_id = [n for n, d in G_base.nodes(data=True) if d["bipartite"] == 1 and d["kind"] == "objective"][0]
+    needed = sorted(G_base.predecessors(bio_id))
+    records = []
+    seeds = range(n_runs) if seeds is None else seeds
+
+    for seed in seeds:
+        if label:
+            log(f"  [{label}] running seed {seed + 1}/{n_runs}...")
+        G_r = randomize_graph(G_base, protect=protect, seed=seed)
+        m = graph_to_model(G_r)
+        for rxn in m.reactions:
+            nd = G_r.nodes[rxn.id]
+            if nd["kind"] == "exchange" and nd.get("source", rxn.id).startswith("EX_"):
+                rxn.bounds = (0.0, 1000.0) if (rxn.id.endswith("_rev") or rxn.id.endswith("_fwd")) else (-1000.0, 1000.0)
+
+        bio_rxn = m.reactions.get_by_id(bio_id)
+        mu_strict = float(m.slim_optimize(error_value=0.0) or 0.0)
+        if np.isnan(mu_strict) or mu_strict <= eps:
+            mu_strict = 0.0
+
+        if "ATPM" in m.reactions:
+            m.reactions.get_by_id("ATPM").lower_bound = 0.0
+
+        sinks, sink_rxns = {}, []
+        for p in needed:
+            if p in m.metabolites:
+                r_sk = cb.Reaction(f"_SINK_{p}", lower_bound=0.0, upper_bound=0.0)
+                r_sk.add_metabolites({m.metabolites.get_by_id(p): -1.0})
+                sink_rxns.append(r_sk)
+                sinks[p] = r_sk
+        m.add_reactions(sink_rxns)
+
+        missing_strict = 0
+        if mu_strict <= eps:
+            m.solver.objective.set_linear_coefficients({bio_rxn.forward_variable: 0.0})
+            for p in needed:
+                if p not in sinks:
+                    missing_strict += 1
+                    continue
+                sk = sinks[p]
+                sk.upper_bound = 1000.0
+                m.solver.objective.set_linear_coefficients({sk.forward_variable: 1.0})
+                v = float(m.slim_optimize(error_value=0.0) or 0.0)
+                if np.isnan(v) or v <= eps:
+                    missing_strict += 1
+                m.solver.objective.set_linear_coefficients({sk.forward_variable: 0.0})
+                sk.upper_bound = 0.0
+            m.solver.objective.set_linear_coefficients({bio_rxn.forward_variable: 1.0})
+
+        for met in m.metabolites:
+            m.constraints[met.id].ub = None
+        mu_ignore_waste = float(m.slim_optimize(error_value=0.0) or 0.0)
+        if np.isnan(mu_ignore_waste) or mu_ignore_waste <= eps:
+            mu_ignore_waste = 0.0
+
+        missing_paths_only = 0
+        if mu_ignore_waste <= eps:
+            m.solver.objective.set_linear_coefficients({bio_rxn.forward_variable: 0.0})
+            for p in needed:
+                if p not in sinks:
+                    missing_paths_only += 1
+                    continue
+                sk = sinks[p]
+                sk.upper_bound = 1000.0
+                m.solver.objective.set_linear_coefficients({sk.forward_variable: 1.0})
+                v = float(m.slim_optimize(error_value=0.0) or 0.0)
+                if np.isnan(v) or v <= eps:
+                    missing_paths_only += 1
+                m.solver.objective.set_linear_coefficients({sk.forward_variable: 0.0})
+                sk.upper_bound = 0.0
+
+        if mu_strict > eps:
+            cat = "Grows (Sv = 0 satisfied)"
+        elif mu_ignore_waste > eps:
+            cat = "Fails Sv = 0 Only (Waste Buildup)"
+        else:
+            cat = "Fails Missing Path (Unreachable)"
+
+        records.append({
+            "seed": seed,
+            "plain_cat": cat,
+            "mu_strict": mu_strict,
+            "missing_strict": missing_strict,
+            "missing_paths_only": missing_paths_only,
+            "n_prec": len(needed),
+        })
+    return records

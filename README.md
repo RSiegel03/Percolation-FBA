@@ -50,7 +50,6 @@ git checkout -- out/paper/lowres
 ├── README.md
 ├── CLAUDE.md                     notes for the AI coding assistant (conventions, cleanup status)
 ├── figures.yaml                  manifest: script → inputs → outputs → where each figure is used
-├── paper_edits.md                temporary: edits to apply to the Overleaf paper (to be removed)
 │
 ├── MOCS1_Project_Percolation_Sims_ECcore.ipynb      main analysis, E. coli core
 ├── MOCS1_Project_Percolation_Sims_iML.ipynb         main analysis, iML1515 (+ targeted removal, C1)
@@ -80,7 +79,8 @@ COBRA model (cobra "textbook" / BiGG iML1515)
         ├── scripts/compute_meanfield_inputs.py (no FBA) ► data/meanfield_inputs_*
         ├── scripts/compute_targeted_iML1515.py (FBA)  ──► data/targeted_iML1515
         ├── scripts/compute_random_structure.py ────────► data/random_structure_iML1515
-        └── Random_Network_Comparisons nb, cell 6 ──────► scripts/extract_random_ensemble.py ► data/random_ensemble_1000
+        └── data/random_ensemble_1000_lists.json ───────► scripts/extract_random_ensemble.py ► data/random_ensemble_1000
+            (rerun the sweep itself with scripts/compute_random_ensemble.py, FBA, hours)
                                                                     │
                                     figures/figNN_*.py (reads .npz only, seconds to ~40 s)
                                                                     │
@@ -128,9 +128,10 @@ The exact P_grow on any φ grid follows from the thresholds: replicate *i* grows
 | Module | Contents | Dependencies |
 |---|---|---|
 | `meanfield.py` | `pgf`, `mean_field` (fixed point S, y), `mean_field_curve`, `mean_field_f_curve`, `degree_pmfs`, Zipf fit (`fit_zipf`, `zipf_prod_pmf`), `CURRENCY`, `SYNTHETIC_SUB_PMF`, `K_PRECURSORS = {"textbook": 12, "iML1515": 61}` | numpy, scipy |
-| `sweeps.py` | `bisect_threshold`, `p_grow`, `wilson` | numpy |
+| `sweeps.py` | `bisect_threshold`, `p_grow`, `wilson`, `logistic_fit`; the FBA sweeps `essentiality`, `complexity_sweep`, `richness_sweep`, `joint_sweep` and μ̄ sweeps `mu_sweep`, `mu_richness_sweep`, `mu_joint_sweep` | numpy; cobra for the sweeps |
 | `model.py` | COBRA model → bipartite networkx graph (reversible reactions split into `_fwd`/`_rev`), `load(model_id)` (no FBA), `set_complete_medium`, `grows_without`, `grows_with_nutrients` | networkx; cobra imported lazily |
-| `randomize.py` | Degree-preserving rewiring, graph → cobra model, flow zones, step-by-step reachability, biomass-precursor check | networkx, cobra (lazy) |
+| `randomize.py` | Degree-preserving rewiring, graph → cobra model, flow zones, step-by-step reachability, biomass-precursor check, `load_iml` (ecModels SBML), `OUTCOME_CATS`, `classify_randomized_runs` (ensemble failure modes) | networkx, cobra (lazy) |
+| `targeted.py` | `get_internal_centrality_scores`, `heavy_tail_removal_order` (notebook C1) | networkx, numpy |
 | `style.py` | Figure sizes, rcParams, the color map `C`, axis labels `LABEL`, `MODEL_LABEL`, `panel_labels`, `legend_below`, `save_fig` | matplotlib |
 | `paths.py` | `data(name)` → `data/<name>`; raises if the file is missing | none |
 
@@ -210,7 +211,10 @@ These scripts were each run once. Their `.log` files are committed, and each scr
 | `compute_meanfield_inputs.py [textbook] [iML1515]` | no | ~1 min | Degree pmfs, Zipf and power-law fits. Downloads iML1515 from BiGG. |
 | `compute_targeted_iML1515.py` | yes (Gurobi) | long | Recomputes notebook C1 with seed 42 and 20 replicates per rule, because C1 never saved its thresholds. |
 | `compute_random_structure.py [--no-biomass]` | small (2 × 67 LPs) | ~2 min | Randomize seed 0, spring-layout seed 42. Loads iML1515 from SysBioChalmers/ecModels. |
-| `extract_random_ensemble.py` | no | seconds | Parses the lists in Random_Network_Comparisons cell 6. Needs only numpy. |
+| `extract_random_ensemble.py` | no | seconds | Turns `data/random_ensemble_1000_lists.json` (the per-seed lists from Random_Network_Comparisons cell 6) into `random_ensemble_1000.npz`. Needs only numpy. |
+| `compute_random_ensemble.py [--models] [--n-runs] [--check]` | yes | hours (iML1515) | Reruns the 1,000-seed ensemble (`classify_randomized_runs`, cell 4) for both models. Not run yet; the original solver was not recorded, so `--check` reports per-seed agreement. |
+| `compute_sweeps.py <model> {essentiality,complexity,richness,joint} [--check]` | yes | seconds to hours | Notebook cells B3/B4/B7/B8 with the notebooks' seeds, keys and file names. Not run yet. |
+| `compute_mu.py <model> [--sweep complexity,richness,joint]` | yes | minutes to hours | μ̄ (viable replicates only) along each sweep → `data/mu_*.npz` (figA3). |
 
 Run them in a fresh process of the solver environment so that no other Python packages leak in, for example:
 

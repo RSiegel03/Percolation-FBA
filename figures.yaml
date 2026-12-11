@@ -108,7 +108,8 @@ data/meanfield_inputs_textbook.npz: &meanfield_inputs
 data/meanfield_inputs_iML1515.npz: *meanfield_inputs
 
 data/random_ensemble_1000.npz:
-  script: scripts/extract_random_ensemble.py   # copies the lists saved in Random_Network_Comparisons nb cell 6; NO FBA
+  script: scripts/extract_random_ensemble.py   # reads data/random_ensemble_1000_lists.json (the lists from Random_Network_Comparisons nb cell 6); NO FBA
+  recompute: scripts/compute_random_ensemble.py   # reruns the sweep (FBA, hours, M3); not run
 data/random_structure_iML1515.npz:
   script: scripts/compute_random_structure.py   # graph statistics + 2 x 67 LPs (biomass check); run in a fresh M3 process
   log: scripts/compute_random_structure.log

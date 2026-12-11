@@ -21,7 +21,6 @@ Run in a fresh M3 process (Gurobi), e.g.
 """
 from __future__ import annotations
 
-import io
 import sys
 import time
 from pathlib import Path
@@ -34,8 +33,7 @@ sys.path.insert(0, str(ROOT))
 from percfba import randomize as rz  # noqa: E402
 
 OUT = ROOT / "data" / "random_structure_iML1515.npz"
-MODEL_URL = ("https://raw.githubusercontent.com/SysBioChalmers/ecModels/main/"
-             "eciML1515/model/iML1515.xml")
+MODEL_URL = rz.IML_URL
 RAND_SEED, LAYOUT_SEED, LAYOUT_ITERS = 0, 42, 50
 ZONES = ["scc", "source", "sink", "isolated"]
 
@@ -52,13 +50,6 @@ T0 = time.time()
 
 def log(msg):
     print(f"[{time.time() - T0:7.1f}s] {msg}", flush=True)
-
-
-def load_iml():
-    import cobra
-    import httpx
-    text = httpx.get(MODEL_URL, follow_redirects=True, timeout=60.0).text
-    return cobra.io.read_sbml_model(io.StringIO(text))
 
 
 def describe(G, pos, nodes, biomass=True):
@@ -115,7 +106,7 @@ def main():
     biomass = "--no-biomass" not in sys.argv
     import cobra
     log(f"cobra {cobra.__version__}, networkx {nx.__version__}, numpy {np.__version__}")
-    model = load_iml()
+    model = rz.load_iml()
     log(f"loaded {model.id}: {len(model.reactions)} reactions, solver {model.solver.interface.__name__}")
 
     G_real = rz.model_to_graph(model)
