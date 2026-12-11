@@ -1,15 +1,14 @@
 """Fig. 2 (fig:analytical_fitted): mean-field AND-OR model with fitted degree pmfs.
 
-Ported from notebook cell B2d (iML nb cell 18, ECcore nb cell 19); was
-archive:results/analytical_model_fitted_{textbook,iML1515}.png. A3 again, with the
-model's own parameters instead of assumed ones:
-  producer pmf   Zipf(alpha_hat, n_hat) + spike p0_hat at K = 0   (B2c fit)
-  substrate pmf  the model's own (B2); grey = A3's synthetic [0, .3, .5, .2]
+Fig. 1 again, with each model's own parameters instead of assumed ones:
+  producer pmf   Zipf(alpha_hat, n_hat) + spike p0_hat at K = 0   (notebook B2c fit)
+  substrate pmf  the model's own (B2); grey = the synthetic [0, .3, .5, .2]
   k              the model's non-currency biomass precursors
-  f              A3's 0.05 and 0.10, plus f_supplied (the model's complete medium)
+  f              0.05 and 0.10, plus f_supplied (the model's complete medium)
 
-Reads only meanfield_inputs_<model>.npz (scripts/compute_meanfield_inputs.py).
-No cobra and no FBA: the mean-field fixed point is computed here (~30 s/model).
+Reads only data/meanfield_inputs_<model>.npz (scripts/compute_meanfield_inputs.py); no
+cobra and no FBA: the mean-field fixed point (paper Sec. 3.2) is computed here
+(~30 s per model). Writes out/paper/fig02_meanfield_fitted.{pdf,png} through main().
 
 Rows: E. coli core, iML1515. Columns:
   (a) fixed point S(phi)       line style = f; grey = synthetic substrate pmf
@@ -18,145 +17,189 @@ Rows: E. coli core, iML1515. Columns:
 """
 from __future__ import annotations
 
+from dataclasses import dataclass
+from pathlib import Path
 
 import numpy as np
 import matplotlib.pyplot as plt
+from matplotlib.axes import Axes
+from matplotlib.collections import QuadMesh
+from matplotlib.figure import Figure
 from matplotlib.lines import Line2D
 
-from percfba import style, paths  # noqa: E402
-from percfba.meanfield import SYNTHETIC_SUB_PMF, solve, complexity_curve, pgf  # noqa: E402
+from percfba import style, paths
+from percfba.meanfield import SYNTHETIC_SUB_PMF, solve, complexity_curve, pgf
 
 MODELS = ["textbook", "iML1515"]
-PHIS = np.linspace(0, 1, 401)
-PHI_GRID, F_GRID = np.linspace(0, 1, 101), np.linspace(0, 0.3, 61)
-F_LS = [":", "--", "-"]          # 0.05, 0.10, complete medium (as B2d)
-MF = style.C["meanfield_S"]["color"]
-SYN = "0.6"                      # B2d: grey = synthetic substrate pmf
+COMPLEXITY_GRID = np.linspace(0, 1, 401)
+MAP_COMPLEXITY_GRID, MAP_SUPPLY_GRID = np.linspace(0, 1, 101), np.linspace(0, 0.3, 61)
+SUPPLY_LINESTYLES = [":", "--", "-"]          # f = 0.05, 0.10, complete medium
+MODEL_PMF_COLOR = style.C["meanfield_S"]["color"]
+SYNTHETIC_PMF_COLOR = "0.6"                   # grey = synthetic substrate pmf
 
 
-def inputs():
-    return [paths.data(f"meanfield_inputs_{m}.npz") for m in MODELS]
+@dataclass
+class FittedCurves:
+    """Mean-field results for one model with its fitted pmfs.
+
+    supply_styles : [(f, line style)] for f = 0.05, 0.10, f_supplied (rounded to 3 places).
+    curves : {f: (S with the model's substrate pmf, S with the synthetic one)} on COMPLEXITY_GRID.
+    producible_map : S over (MAP_SUPPLY_GRID, MAP_COMPLEXITY_GRID), model pmfs.
+    """
+    model_id: str
+    n_precursors: int
+    zipf_alpha: float
+    zipf_alpha_se: float
+    zipf_n: int
+    zipf_p0: float
+    f_supplied: float
+    supply_styles: list[tuple[float, str]]
+    curves: dict[float, tuple[np.ndarray, np.ndarray]]
+    producible_map: np.ndarray
 
 
-def load(m):
-    d = np.load(paths.data(f"meanfield_inputs_{m}.npz"))
-    sub, prod = d["sub_pmf"], d["zipf_prod_pmf"]
-    f_sup = float(d["f_supplied"])
-    r = dict(m=m, k=int(d["k"]), alpha=float(d["zipf_alpha"]), alpha_se=float(d["zipf_alpha_se"]),
-             n=int(d["zipf_n"]), p0=float(d["zipf_p0"]), f_supplied=f_sup)
-    r["f_styles"] = list(zip([0.05, 0.10, round(f_sup, 3)], F_LS))
-    r["curves"] = {f: (complexity_curve(PHIS, f, sub, prod)[0],
-                       complexity_curve(PHIS, f, SYNTHETIC_SUB_PMF, prod)[0])
-                   for f, _ in r["f_styles"]}
-    G_R, G_M = pgf(sub), pgf(prod)
-    r["S_pd"] = np.array([[solve(p, f, G_R, G_M)[0] for p in PHI_GRID] for f in F_GRID])
-    return r
+def inputs() -> list[Path]:
+    return [paths.data(f"meanfield_inputs_{model_id}.npz") for model_id in MODELS]
 
 
-def report(r):
-    lines = [f"{r['m']}: alpha = {r['alpha']:.2f} +/- {r['alpha_se']:.2f} (SE), n = {r['n']}, "
-             f"p0 = {r['p0']:.3f}, k = {r['k']}, f_supplied = {r['f_supplied']:.3f}",
+def load(model_id: str) -> FittedCurves:
+    """Fixed-point curves and the (phi, f) map for one model ("textbook" or "iML1515")."""
+    data = np.load(paths.data(f"meanfield_inputs_{model_id}.npz"))
+    substrate_pmf, producer_pmf = data["sub_pmf"], data["zipf_prod_pmf"]
+    f_supplied = float(data["f_supplied"])
+    supply_styles = list(zip([0.05, 0.10, round(f_supplied, 3)], SUPPLY_LINESTYLES))
+    curves = {supplied: (complexity_curve(COMPLEXITY_GRID, supplied, substrate_pmf, producer_pmf)[0],
+                         complexity_curve(COMPLEXITY_GRID, supplied, SYNTHETIC_SUB_PMF, producer_pmf)[0])
+              for supplied, _ in supply_styles}
+    G_R, G_M = pgf(substrate_pmf), pgf(producer_pmf)
+    producible_map = np.array([[solve(complexity, supplied, G_R, G_M)[0]
+                                for complexity in MAP_COMPLEXITY_GRID]
+                               for supplied in MAP_SUPPLY_GRID])
+    return FittedCurves(model_id=model_id, n_precursors=int(data["k"]),
+                        zipf_alpha=float(data["zipf_alpha"]),
+                        zipf_alpha_se=float(data["zipf_alpha_se"]), zipf_n=int(data["zipf_n"]),
+                        zipf_p0=float(data["zipf_p0"]), f_supplied=f_supplied,
+                        supply_styles=supply_styles, curves=curves, producible_map=producible_map)
+
+
+def report(result: FittedCurves) -> str:
+    """Zipf fit, then S and S^k at phi = 1 for each f and both substrate pmfs."""
+    k = result.n_precursors
+    lines = [f"{result.model_id}: alpha = {result.zipf_alpha:.2f} +/- {result.zipf_alpha_se:.2f} (SE), "
+             f"n = {result.zipf_n}, p0 = {result.zipf_p0:.3f}, k = {k}, "
+             f"f_supplied = {result.f_supplied:.3f}",
              "      f   S(phi=1)   S^k(phi=1)   S_syn(phi=1)   S_syn^k(phi=1)"]
-    for f, (S, S_syn) in r["curves"].items():
-        lines.append(f"  {f:5.3f}   {S[-1]:8.3f}   {S[-1] ** r['k']:10.3g}   {S_syn[-1]:12.3f}"
-                     f"   {S_syn[-1] ** r['k']:14.3g}")
+    for supplied, (S, S_syn) in result.curves.items():
+        lines.append(f"  {supplied:5.3f}   {S[-1]:8.3f}   {S[-1] ** k:10.3g}   {S_syn[-1]:12.3f}"
+                     f"   {S_syn[-1] ** k:14.3g}")
     return "\n".join(lines)
 
 
 # ---------------------------------------------------------------- legends
-def pmf_handles():
-    return [Line2D([], [], color=MF, label="model substrate pmf"),
-            Line2D([], [], color=SYN, label="synthetic substrate pmf")]
+def pmf_handles() -> list[Line2D]:
+    return [Line2D([], [], color=MODEL_PMF_COLOR, label="model substrate pmf"),
+            Line2D([], [], color=SYNTHETIC_PMF_COLOR, label="synthetic substrate pmf")]
 
 
-def f_handles():
+def supply_handles() -> list[Line2D]:
     labels = ["$f$ = 0.05", "$f$ = 0.10", r"Glucose Min. Medium ($f_{\rm supplied}$)"]
-    return [Line2D([], [], color="0.25", ls=ls, label=lab) for ls, lab in zip(F_LS, labels)]
+    return [Line2D([], [], color="0.25", ls=ls, label=label)
+            for ls, label in zip(SUPPLY_LINESTYLES, labels)]
 
 
 # ---------------------------------------------------------------- panels
-def panel_S(a, r, legend=True):
-    for f, ls in r["f_styles"]:
-        S, S_syn = r["curves"][f]
-        a.plot(PHIS, S_syn, color=SYN, ls=ls)
-        a.plot(PHIS, S, color=MF, ls=ls)
-    a.set(xlim=(0, 1), ylim=(0, 1.02), xlabel=style.LABEL["phi"], ylabel=style.LABEL["S"])
-    style.note(a, rf"$\alpha$ = {r['alpha']:.2f} $\pm$ {r['alpha_se']:.2f}" "\n"
-             rf"$n$ = {r['n']}, $p_0$ = {r['p0']:.3f}")
-    style.legend(a, legend, "center left", handles=pmf_handles())
+def panel_producible(ax: Axes, result: FittedCurves, legend: bool | str = True) -> None:
+    """(a) S(phi) with the model's and the synthetic substrate pmf."""
+    for supplied, ls in result.supply_styles:
+        S, S_syn = result.curves[supplied]
+        ax.plot(COMPLEXITY_GRID, S_syn, color=SYNTHETIC_PMF_COLOR, ls=ls)
+        ax.plot(COMPLEXITY_GRID, S, color=MODEL_PMF_COLOR, ls=ls)
+    ax.set(xlim=(0, 1), ylim=(0, 1.02), xlabel=style.LABEL["phi"], ylabel=style.LABEL["S"])
+    style.note(ax, rf"$\alpha$ = {result.zipf_alpha:.2f} $\pm$ {result.zipf_alpha_se:.2f}" "\n"
+               rf"$n$ = {result.zipf_n}, $p_0$ = {result.zipf_p0:.3f}")
+    style.legend(ax, legend, "center left", handles=pmf_handles())
 
 
-def panel_viability(a, r, legend=True):
-    for f, ls in r["f_styles"]:
-        S, S_syn = r["curves"][f]
-        a.plot(PHIS, S_syn ** r["k"], color=SYN, ls=ls)
-        a.plot(PHIS, S ** r["k"], color=MF, ls=ls)
-    a.set_yscale("symlog", linthresh=1e-5)   # B2d: S^k is tiny for k = 61
-    a.set(xlim=(0, 1), ylim=(0, 1.5), xlabel=style.LABEL["phi"], ylabel=r"$P_{\rm grow} \approx S^k$")
-    style.note(a, rf"$k$ = {r['k']}")
-    style.legend(a, legend, "lower right", handles=f_handles())
+def panel_viability(ax: Axes, result: FittedCurves, legend: bool | str = True) -> None:
+    """(b) P_grow ~ S^k on a symlog axis."""
+    k = result.n_precursors
+    for supplied, ls in result.supply_styles:
+        S, S_syn = result.curves[supplied]
+        ax.plot(COMPLEXITY_GRID, S_syn ** k, color=SYNTHETIC_PMF_COLOR, ls=ls)
+        ax.plot(COMPLEXITY_GRID, S ** k, color=MODEL_PMF_COLOR, ls=ls)
+    ax.set_yscale("symlog", linthresh=1e-5)   # S^k is tiny for k = 61
+    ax.set(xlim=(0, 1), ylim=(0, 1.5), xlabel=style.LABEL["phi"],
+           ylabel=r"$P_{\rm grow} \approx S^k$")
+    style.note(ax, rf"$k$ = {k}")
+    style.legend(ax, legend, "lower right", handles=supply_handles())
 
 
-def panel_map(a, r, legend=True):
-    im = a.pcolormesh(PHI_GRID, F_GRID, r["S_pd"], shading="auto", cmap=style.SEQ_CMAP,
-                      vmin=0, vmax=1, rasterized=True)
-    a.axhline(r["f_supplied"], color="w", ls="--", lw=0.8)
-    near_top = r["f_supplied"] > 0.9 * F_GRID[-1]   # core: f_supplied = 0.30 = top edge
-    a.text(0.03, r["f_supplied"] - (0.006 if near_top else -0.003), "glc. min. medium",
-           transform=a.get_yaxis_transform(), ha="left", va="top" if near_top else "bottom",
-           color="w", fontsize="small")
-    a.set(xlabel=style.LABEL["phi"], ylabel=style.LABEL["f"])
-    return im
+def panel_map(ax: Axes, result: FittedCurves) -> QuadMesh:
+    """(c) S over (phi, f) with the complete medium marked; returns the mesh for the colorbar."""
+    mesh = ax.pcolormesh(MAP_COMPLEXITY_GRID, MAP_SUPPLY_GRID, result.producible_map,
+                         shading="auto", cmap=style.SEQ_CMAP, vmin=0, vmax=1, rasterized=True)
+    ax.axhline(result.f_supplied, color="w", ls="--", lw=0.8)
+    near_top = result.f_supplied > 0.9 * MAP_SUPPLY_GRID[-1]   # core: f_supplied = 0.30 = top edge
+    ax.text(0.03, result.f_supplied - (0.006 if near_top else -0.003), "glc. min. medium",
+            transform=ax.get_yaxis_transform(), ha="left", va="top" if near_top else "bottom",
+            color="w", fontsize="small")
+    ax.set(xlabel=style.LABEL["phi"], ylabel=style.LABEL["f"])
+    return mesh
 
 
-def plot(axes, models=MODELS, legend="below"):
-    """Rows = models into a (len(models), 3) axes array. Returns (data, last mesh).
+def plot(axes, models: list[str] = MODELS,
+         legend: bool | str = "below") -> tuple[list[FittedCurves], QuadMesh]:
+    """Rows = models into a (len(models), 3) axes array. Returns (results, last mesh).
 
     legend="below": legends under columns (a), (b) on the bottom row only.
     legend=True: a legend inside each line panel.
     """
-    rs, last = [], len(models) - 1
-    for row, m in enumerate(models):
-        r = load(m)
-        rs.append(r)
-        lg = legend if (legend is True or row == last) else False
-        panel_S(axes[row, 0], r, lg)
-        panel_viability(axes[row, 1], r, lg)
-        im = panel_map(axes[row, 2], r)
-    return rs, im
+    results, last = [], len(models) - 1
+    for row, model_id in enumerate(models):
+        result = load(model_id)
+        results.append(result)
+        row_legend = legend if (legend is True or row == last) else False
+        panel_producible(axes[row, 0], result, row_legend)
+        panel_viability(axes[row, 1], result, row_legend)
+        mesh = panel_map(axes[row, 2], result)
+    return results, mesh
 
 
-def make(target="paper"):
+def make(target: str = "paper") -> Figure:
+    """The full figure, with row headers, panel letters and one colorbar."""
     style.use(target)
     fig, axes = plt.subplots(2, 3, figsize=style.size("paper_full", aspect=0.66),
                              layout="constrained")
-    rs, im = plot(axes)
-    for r in rs:
-        print(report(r))
+    results, mesh = plot(axes)
+    for result in results:
+        print(report(result))
     style.panel_labels(axes.flat, x=-0.24)
-    for row, m in enumerate(MODELS):
-        axes[row, 0].text(-0.06, 1.02, style.MODEL_LABEL[m], transform=axes[row, 0].transAxes,
-                          ha="left", va="bottom")
-    fig.colorbar(im, ax=axes[:, 2], label=style.LABEL["S"], aspect=40)
+    for row, model_id in enumerate(MODELS):
+        axes[row, 0].text(-0.06, 1.02, style.MODEL_LABEL[model_id],
+                          transform=axes[row, 0].transAxes, ha="left", va="bottom")
+    fig.colorbar(mesh, ax=axes[:, 2], label=style.LABEL["S"], aspect=40)
     return fig
 
 
-def summary():
+def summary() -> dict[str, float | int]:
     """Zipf fit and S, S^k at phi = 1 for each f, per model."""
     out = {}
-    for m in MODELS:
-        r, s = load(m), style.MODEL_SLUG[m]
-        out.update({f"{s}.{k}": r[k] for k in ("alpha", "alpha_se", "n", "p0", "k", "f_supplied")})
-        for f, (S, S_syn) in r["curves"].items():
-            out[f"{s}.f{f:g}.S_at_1"], out[f"{s}.f{f:g}.Sk_at_1"] = float(S[-1]), float(S[-1] ** r["k"])
+    for model_id in MODELS:
+        result, slug = load(model_id), style.MODEL_SLUG[model_id]
+        out.update({f"{slug}.alpha": result.zipf_alpha, f"{slug}.alpha_se": result.zipf_alpha_se,
+                    f"{slug}.n": result.zipf_n, f"{slug}.p0": result.zipf_p0,
+                    f"{slug}.k": result.n_precursors, f"{slug}.f_supplied": result.f_supplied})
+        for supplied, (S, _) in result.curves.items():
+            out[f"{slug}.f{supplied:g}.S_at_1"] = float(S[-1])
+            out[f"{slug}.f{supplied:g}.Sk_at_1"] = float(S[-1] ** result.n_precursors)
     return out
 
 
-def main():
+def main() -> None:
     """Render the paper figure and save it through style.save_fig."""
     fig = make("paper")
-    for p in style.save_fig(fig, "fig02_meanfield_fitted", "paper", inputs=inputs()):
-        print("wrote", p)
+    for path in style.save_fig(fig, "fig02_meanfield_fitted", "paper", inputs=inputs()):
+        print("wrote", path)
 
 
 if __name__ == "__main__":

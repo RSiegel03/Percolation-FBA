@@ -1,11 +1,10 @@
 """Fig. 1 (fig:analytical_mdl): mean-field AND-OR model on synthetic degree distributions.
 
-Ported from ECcore notebook cell A3 "# Theory on example degree distributions"
-(was archive:results/EC_Core_mean_field_percolation.png = archive:results/analytical_model.png).
+Reads nothing: the inputs are the synthetic pmfs below, and the mean-field fixed point
+(percfba.meanfield, paper Sec. 3.2) is cheap enough to compute here. Writes
+out/paper/fig01_meanfield_synthetic.{pdf,png} through main().
 
-No model and no FBA: the inputs are the synthetic pmfs below, and the mean-field
-fixed point (percfba.meanfield, cell A2) is cheap, so it is computed here instead of
-being cached. Same parameters as A3:
+Parameters (the ECcore notebook's cell A3):
   substrates per reaction  [0, .3, .5, .2]  (SYNTHETIC_SUB_PMF)
   producers per metabolite Zipf(alpha, n = 50), alpha = 0.5, 1.0, 1.5, 2.0, no p0 spike
   supplied fraction        f = 0.05, 0.10, 0.15;  k = 20 independent precursors
@@ -17,127 +16,154 @@ Panels:
 """
 from __future__ import annotations
 
+from dataclasses import dataclass
 
 import numpy as np
 import matplotlib.pyplot as plt
+from matplotlib.axes import Axes
+from matplotlib.collections import QuadMesh
+from matplotlib.figure import Figure
 from matplotlib.lines import Line2D
 from scipy.stats import zipfian
 
-from percfba import style  # noqa: E402
-from percfba.meanfield import SYNTHETIC_SUB_PMF, solve, complexity_curve, pgf  # noqa: E402
+from percfba import style
+from percfba.meanfield import SYNTHETIC_SUB_PMF, Curve, solve, complexity_curve, pgf
 
-K_TARGETS = 20                                 # A3: independent biomass precursors
-N_ZIPF = 50                                    # A3: max producers per metabolite
-ALPHAS = [0.5, 1.0, 1.5, 2.0]
-F_STYLES = [(0.05, ":"), (0.10, "--"), (0.15, "-")]   # A3: small dotted, high solid
-ALPHA_MAP = 1.5                                # alpha of the (phi, f) map
-PHIS = np.linspace(0, 1, 401)
-PHI_GRID, F_GRID = np.linspace(0, 1, 101), np.linspace(0, 0.3, 61)
+N_PRECURSORS = 20                              # k: independent biomass precursors
+N_ZIPF = 50                                    # largest number of producers per metabolite
+ZIPF_ALPHAS = [0.5, 1.0, 1.5, 2.0]
+SUPPLY_STYLES = [(0.05, ":"), (0.10, "--"), (0.15, "-")]   # (f, line style): small dotted, high solid
+MAP_ALPHA = 1.5                                # Zipf exponent of the (phi, f) map
+COMPLEXITY_GRID = np.linspace(0, 1, 401)
+MAP_COMPLEXITY_GRID, MAP_SUPPLY_GRID = np.linspace(0, 1, 101), np.linspace(0, 0.3, 61)
 
 # alpha is ordered, so an ordered ramp (dark -> light = flat -> steep Zipf tail).
 # plasma, cut before its pale yellow end; no other figure uses it, so it never
 # collides with FBA C0 / mean-field C3, and it is distinct from the viridis map in (c).
-ALPHA_COLOR = dict(zip(ALPHAS, plt.cm.plasma(np.linspace(0.0, 0.78, len(ALPHAS)))))
+ALPHA_COLOR = dict(zip(ZIPF_ALPHAS, plt.cm.plasma(np.linspace(0.0, 0.78, len(ZIPF_ALPHAS)))))
 
 
-def inputs():
-    return []   # synthetic: nothing cached is read
+@dataclass
+class SyntheticCurves:
+    """Mean-field results for every (alpha, f) pair and the (phi, f) map.
+
+    curves : {(alpha, f): Curve}, S on COMPLEXITY_GRID and its steepest point phi_c.
+    producible_map : S, shape (len(MAP_SUPPLY_GRID), len(MAP_COMPLEXITY_GRID)), alpha = MAP_ALPHA.
+    """
+    curves: dict[tuple[float, float], Curve]
+    producible_map: np.ndarray
 
 
-def prod_pmf(alpha):
-    """A3's producer pmf, indexed by K = 0..N_ZIPF (P(K=0) = 0)."""
+def inputs() -> list:
+    """No cached files: the figure is computed from synthetic pmfs."""
+    return []
+
+
+def zipf_producer_pmf(alpha: float) -> np.ndarray:
+    """Producer pmf Zipf(alpha, N_ZIPF), indexed by K = 0..N_ZIPF (P(K = 0) = 0)."""
     return zipfian.pmf(np.arange(N_ZIPF + 1), alpha, N_ZIPF)
 
 
-def load():
-    """All curves and the (phi, f) map, as in A3."""
+def load() -> SyntheticCurves:
+    """Solve the mean-field fixed point for every curve and for the (phi, f) map."""
     curves = {}
-    for alpha in ALPHAS:
-        for f, _ in F_STYLES:
-            curves[alpha, f] = complexity_curve(PHIS, f, SYNTHETIC_SUB_PMF, prod_pmf(alpha))
-    G_R, G_M = pgf(SYNTHETIC_SUB_PMF), pgf(prod_pmf(ALPHA_MAP))
-    S_pd = np.array([[solve(p, f, G_R, G_M)[0] for p in PHI_GRID] for f in F_GRID])
-    return dict(curves=curves, S_pd=S_pd)
+    for alpha in ZIPF_ALPHAS:
+        for supplied, _ in SUPPLY_STYLES:
+            curves[alpha, supplied] = complexity_curve(COMPLEXITY_GRID, supplied, SYNTHETIC_SUB_PMF,
+                                                       zipf_producer_pmf(alpha))
+    G_R, G_M = pgf(SYNTHETIC_SUB_PMF), pgf(zipf_producer_pmf(MAP_ALPHA))
+    producible_map = np.array([[solve(complexity, supplied, G_R, G_M)[0]
+                                for complexity in MAP_COMPLEXITY_GRID]
+                               for supplied in MAP_SUPPLY_GRID])
+    return SyntheticCurves(curves, producible_map)
 
 
-def report(r):
-    lines = [f"substrate pmf {SYNTHETIC_SUB_PMF.tolist()}, Zipf n = {N_ZIPF}, k = {K_TARGETS}",
+def report(result: SyntheticCurves) -> str:
+    """Table of mean producers, S(1), S^k(1) and phi_c for every (alpha, f)."""
+    lines = [f"substrate pmf {SYNTHETIC_SUB_PMF.tolist()}, Zipf n = {N_ZIPF}, k = {N_PRECURSORS}",
              "  alpha     f   mean K   S(phi=1)   S^k(phi=1)   phi_c (steepest S)"]
-    for (alpha, f), (S, phi_c) in r["curves"].items():
-        mK = np.dot(np.arange(N_ZIPF + 1), prod_pmf(alpha))
-        lines.append(f"  {alpha:5.1f}  {f:4.2f}  {mK:7.2f}   {S[-1]:8.3f}   {S[-1] ** K_TARGETS:10.3g}"
+    for (alpha, supplied), (S, phi_c) in result.curves.items():
+        mean_producers = np.dot(np.arange(N_ZIPF + 1), zipf_producer_pmf(alpha))
+        lines.append(f"  {alpha:5.1f}  {supplied:4.2f}  {mean_producers:7.2f}   {S[-1]:8.3f}   "
+                     f"{S[-1] ** N_PRECURSORS:10.3g}"
                      f"   {'none' if phi_c is None else f'{phi_c:.3f}'}")
     return "\n".join(lines)
 
 
 # ---------------------------------------------------------------- legends
-def alpha_handles():
-    return [Line2D([], [], color=ALPHA_COLOR[a], label=rf"$\alpha$ = {a}") for a in ALPHAS]
+def alpha_handles() -> list[Line2D]:
+    return [Line2D([], [], color=ALPHA_COLOR[a], label=rf"$\alpha$ = {a}") for a in ZIPF_ALPHAS]
 
 
-def f_handles():
-    return [Line2D([], [], color="0.25", ls=ls, label=f"$f$ = {f:.2f}") for f, ls in F_STYLES]
+def supply_handles() -> list[Line2D]:
+    return [Line2D([], [], color="0.25", ls=ls, label=f"$f$ = {f:.2f}") for f, ls in SUPPLY_STYLES]
 
 
 # ---------------------------------------------------------------- panels
-def panel_S(a, r, legend=True):
-    for (alpha, f), (S, _) in r["curves"].items():
-        a.plot(PHIS, S, color=ALPHA_COLOR[alpha], ls=dict(F_STYLES)[f])
-    a.set(xlim=(0, 1), ylim=(0, 1.02), xlabel=style.LABEL["phi"], ylabel=style.LABEL["S"])
-    style.legend(a, legend, "upper left", ncol_below=2, handles=alpha_handles(),
+def panel_producible(ax: Axes, result: SyntheticCurves, legend: bool | str = True) -> None:
+    """(a) S(phi), one line per (alpha, f)."""
+    for (alpha, supplied), (S, _) in result.curves.items():
+        ax.plot(COMPLEXITY_GRID, S, color=ALPHA_COLOR[alpha], ls=dict(SUPPLY_STYLES)[supplied])
+    ax.set(xlim=(0, 1), ylim=(0, 1.02), xlabel=style.LABEL["phi"], ylabel=style.LABEL["S"])
+    style.legend(ax, legend, "upper left", ncol_below=2, handles=alpha_handles(),
                  title=r"producers $\sim$ Zipf($\alpha$)")
 
 
-def panel_viability(a, r, legend=True):
-    for (alpha, f), (S, _) in r["curves"].items():
-        a.plot(PHIS, S ** K_TARGETS, color=ALPHA_COLOR[alpha], ls=dict(F_STYLES)[f])
-    a.set(xlim=(0, 1), ylim=(-0.02, 1.02), xlabel=style.LABEL["phi"],
-          ylabel=r"$P_{\rm grow} \approx S^k$")
-    style.note(a, rf"$k$ = {K_TARGETS}")
-    style.legend(a, legend, "upper left", ncol_below=2, handles=f_handles(), title="richness")
+def panel_viability(ax: Axes, result: SyntheticCurves, legend: bool | str = True) -> None:
+    """(b) P_grow ~ S^k, one line per (alpha, f)."""
+    for (alpha, supplied), (S, _) in result.curves.items():
+        ax.plot(COMPLEXITY_GRID, S ** N_PRECURSORS, color=ALPHA_COLOR[alpha],
+                ls=dict(SUPPLY_STYLES)[supplied])
+    ax.set(xlim=(0, 1), ylim=(-0.02, 1.02), xlabel=style.LABEL["phi"],
+           ylabel=r"$P_{\rm grow} \approx S^k$")
+    style.note(ax, rf"$k$ = {N_PRECURSORS}")
+    style.legend(ax, legend, "upper left", ncol_below=2, handles=supply_handles(), title="richness")
 
 
-def panel_map(a, r):
-    im = a.pcolormesh(PHI_GRID, F_GRID, r["S_pd"], shading="auto", cmap=style.SEQ_CMAP,
-                      vmin=0, vmax=1, rasterized=True)
-    a.set(xlabel=style.LABEL["phi"], ylabel=style.LABEL["f"])
-    style.note(a, rf"$\alpha$ = {ALPHA_MAP}", color="w")
-    return im
+def panel_map(ax: Axes, result: SyntheticCurves) -> QuadMesh:
+    """(c) S over (phi, f) for alpha = MAP_ALPHA; returns the mesh for the colorbar."""
+    mesh = ax.pcolormesh(MAP_COMPLEXITY_GRID, MAP_SUPPLY_GRID, result.producible_map,
+                         shading="auto", cmap=style.SEQ_CMAP, vmin=0, vmax=1, rasterized=True)
+    ax.set(xlabel=style.LABEL["phi"], ylabel=style.LABEL["f"])
+    style.note(ax, rf"$\alpha$ = {MAP_ALPHA}", color="w")
+    return mesh
 
 
-def plot(axes, legend="below"):
-    r = load()
-    panel_S(axes[0], r, legend)
-    panel_viability(axes[1], r, legend)
-    im = panel_map(axes[2], r)
-    return r, im
+def plot(axes, legend: bool | str = "below") -> tuple[SyntheticCurves, QuadMesh]:
+    """Draw the three panels into a row of axes. Returns the results and the map's mesh."""
+    result = load()
+    panel_producible(axes[0], result, legend)
+    panel_viability(axes[1], result, legend)
+    mesh = panel_map(axes[2], result)
+    return result, mesh
 
 
-def make(target="paper"):
+def make(target: str = "paper") -> Figure:
+    """The full figure, with panel letters and the colorbar of (c)."""
     style.use(target)
     fig, axes = plt.subplots(1, 3, figsize=style.size("paper_full", aspect=0.36),
                              layout="constrained")
-    r, im = plot(axes)
-    print(report(r))
+    result, mesh = plot(axes)
+    print(report(result))
     style.panel_labels(axes, x=-0.22)
-    fig.colorbar(im, ax=axes[2], label=style.LABEL["S"], aspect=25)
+    fig.colorbar(mesh, ax=axes[2], label=style.LABEL["S"], aspect=25)
     return fig
 
 
-def summary():
+def summary() -> dict[str, float | None]:
     """phi_c (steepest S, None = no interior jump) and S(phi=1) for each (alpha, f)."""
     out = {}
-    for (alpha, f), (S, phi_c) in load()["curves"].items():
-        key = f"alpha{alpha:g}_f{f:g}"
+    for (alpha, supplied), (S, phi_c) in load().curves.items():
+        key = f"alpha{alpha:g}_f{supplied:g}"
         out[f"{key}.phi_c"], out[f"{key}.S_at_1"] = phi_c, float(S[-1])
     return out
 
 
-def main():
+def main() -> None:
     """Render the paper figure and save it through style.save_fig."""
     fig = make("paper")
-    for p in style.save_fig(fig, "fig01_meanfield_synthetic", "paper", inputs=inputs()):
-        print("wrote", p)
+    for path in style.save_fig(fig, "fig01_meanfield_synthetic", "paper", inputs=inputs()):
+        print("wrote", path)
 
 
 if __name__ == "__main__":

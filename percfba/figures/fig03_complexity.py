@@ -1,7 +1,7 @@
 """Fig. 3 (fig:complexity): complexity sweep, both models.
 
-Ported from notebook cell B6b (was archive:results/complexity_both.png). Reads only the
-cached B4 outputs; no FBA is run here.
+Reads only data/complexity_<model>.npz (`percfba.run complexity`); no FBA is run here.
+Writes out/paper/fig03_complexity.{pdf,png} through main().
 
 Rows: E. coli core, iML1515. Columns:
   (a) P_grow with 95% Wilson band, null phi^E, mean-field S^k
@@ -15,165 +15,234 @@ The conditional growth rate mu-bar is in figA3_growth_rate.py.
 """
 from __future__ import annotations
 
+from dataclasses import dataclass
+from pathlib import Path
 
 import numpy as np
 import matplotlib.pyplot as plt
+from matplotlib.axes import Axes
+from matplotlib.figure import Figure
 from scipy import stats
 
-from percfba import style, paths  # noqa: E402
-from percfba.meanfield import K_PRECURSORS, critical_complexity  # noqa: E402
-from percfba.sweeps import wilson, p_grow  # noqa: E402
+from percfba import style, paths
+from percfba.meanfield import K_PRECURSORS, critical_complexity
+from percfba.sweeps import wilson, p_grow
 
 MODELS = ["textbook", "iML1515"]
 XLIM = {"textbook": (0.0, 1.0), "iML1515": (0.95, 1.0)}  # zoom the genome-scale model
 HIST_BINS = {"textbook": 31, "iML1515": 21}
 
 
-def inputs():
-    return [paths.data(f"complexity_{m}.npz") for m in MODELS]
+@dataclass
+class ComplexityResult:
+    """The complexity sweep of one model, evaluated on a fine plotting grid.
+
+    complexity_threshold : phi*_i = n*_i / N, one per replicate.
+    complexity_grid : 501 points over xlim; p_grow is exact there (computed from the thresholds).
+    p_grow_ci : (low, high) 95% Wilson band of p_grow.
+    producible_fraction : mean-field S interpolated onto complexity_grid.
+    critical_complexity : mean-field phi_c (steepest S on the cached grid), None if no jump.
+    null_mean, null_sd : mean and SD of Beta(E, 1), the null distribution of phi*.
+    ks_p : Kolmogorov-Smirnov p-value of the phi*_i against Beta(E, 1).
+    """
+    model_id: str
+    n_internal: int
+    n_essential: int
+    n_precursors: int
+    n_reps: int
+    complexity_threshold: np.ndarray
+    xlim: tuple[float, float]
+    complexity_grid: np.ndarray
+    p_grow: np.ndarray
+    p_grow_ci: tuple[np.ndarray, np.ndarray]
+    producible_fraction: np.ndarray
+    critical_complexity: float | None
+    null_mean: float
+    null_sd: float
+    ks_p: float
+
+    @property
+    def p_grow_null(self) -> np.ndarray:
+        """Essential-reaction null phi^E on complexity_grid."""
+        return self.complexity_grid ** self.n_essential
+
+    @property
+    def threshold_gap(self) -> float | None:
+        """Delta = mean phi* - phi_c, None without a mean-field threshold."""
+        if self.critical_complexity is None:
+            return None
+        return self.complexity_threshold.mean() - self.critical_complexity
 
 
-def load(m):
-    """Everything the panels need for model m, computed from the cached sweep."""
-    d = np.load(paths.data(f"complexity_{m}.npz"))
-    N, E, k = int(d["N"]), int(d["E"]), K_PRECURSORS[m]
-    nstar = d["nstar_fba"]
-    x0, x1 = XLIM[m]
-    phis = np.linspace(x0, x1, 501)  # fine grid: P_grow is exact from the thresholds
-    P = p_grow(nstar, N, phis)
-    r = dict(m=m, N=N, E=E, k=k, n_reps=len(nstar), phi_star=nstar / N, xlim=(x0, x1),
-             phis=phis, P=P, ci=wilson(P, len(nstar)),
-             S=np.interp(phis, d["phis"], d["S_mf"]),
-             phi_c_mf=critical_complexity(d["phis"], d["S_mf"]))
+def inputs() -> list[Path]:
+    return [paths.data(f"complexity_{model_id}.npz") for model_id in MODELS]
+
+
+def load(model_id: str) -> ComplexityResult:
+    """Everything the panels need for one model, computed from the cached sweep."""
+    data = np.load(paths.data(f"complexity_{model_id}.npz"))
+    n_internal, n_essential = int(data["N"]), int(data["E"])
+    threshold_index = data["nstar_fba"]
+    complexity_grid = np.linspace(*XLIM[model_id], 501)
+    p = p_grow(threshold_index, n_internal, complexity_grid)
     # null: phi* is the position of the last essential reaction in a random order -> Beta(E, 1)
-    r["null_mean"] = E / (E + 1)
-    r["null_sd"] = np.sqrt(E / ((E + 1) ** 2 * (E + 2)))
-    r["ks_p"] = stats.kstest(r["phi_star"], "beta", args=(E, 1)).pvalue
-    return r
+    threshold = threshold_index / n_internal
+    E = n_essential
+    return ComplexityResult(
+        model_id=model_id, n_internal=n_internal, n_essential=n_essential,
+        n_precursors=K_PRECURSORS[model_id], n_reps=len(threshold_index),
+        complexity_threshold=threshold, xlim=XLIM[model_id], complexity_grid=complexity_grid,
+        p_grow=p, p_grow_ci=wilson(p, len(threshold_index)),
+        producible_fraction=np.interp(complexity_grid, data["phis"], data["S_mf"]),
+        critical_complexity=critical_complexity(data["phis"], data["S_mf"]),
+        null_mean=E / (E + 1), null_sd=np.sqrt(E / ((E + 1) ** 2 * (E + 2))),
+        ks_p=stats.kstest(threshold, "beta", args=(E, 1)).pvalue)
 
 
-def report(r):
-    return (f"{r['m']}: {r['n_reps']} reps, \n\tphi* = {r['phi_star'].mean():.4f} +/- "
-            f"{r['phi_star'].std(ddof=1):.4f} (SD) \n\tnull Beta(E={r['E']},1) = "
-            f"{r['null_mean']:.4f} +/- {r['null_sd']:.4f}; KS p = {r['ks_p']:.3g}\n\t"
-            "chi peak: \n\t\tFBA phi = {:.4f}, \n\t\tnull phi = {:.4f}".format(*_chi(r)[-2:])
-            + "\n\tmean-field phi_c (steepest S) = " + _fmt(r["phi_c_mf"])
-            + "; Delta = phi* - phi_c = "
-            + _fmt(None if r["phi_c_mf"] is None else r["phi_star"].mean() - r["phi_c_mf"]))
+def report(result: ComplexityResult) -> str:
+    """phi*, the Beta(E, 1) null, KS p, susceptibility peaks and the mean-field phi_c."""
+    threshold = result.complexity_threshold
+    return (f"{result.model_id}: {result.n_reps} reps, \n\tphi* = {threshold.mean():.4f} +/- "
+            f"{threshold.std(ddof=1):.4f} (SD) \n\tnull Beta(E={result.n_essential},1) = "
+            f"{result.null_mean:.4f} +/- {result.null_sd:.4f}; KS p = {result.ks_p:.3g}\n\t"
+            "chi peak: \n\t\tFBA phi = {:.4f}, \n\t\tnull phi = {:.4f}".format(
+                *susceptibility_peaks(result))
+            + "\n\tmean-field phi_c (steepest S) = " + _fmt(result.critical_complexity)
+            + "; Delta = phi* - phi_c = " + _fmt(result.threshold_gap))
 
 
-def _fmt(x):
+def _fmt(x: float | None) -> str:
     return "none" if x is None else f"{x:.3f}"
+
+
+def susceptibility(result: ComplexityResult) -> tuple[np.ndarray, np.ndarray]:
+    """FBA and null susceptibilities chi = P (1 - P) on the panel grid."""
+    null = result.p_grow_null
+    return result.p_grow * (1 - result.p_grow), null * (1 - null)
+
+
+def susceptibility_peaks(result: ComplexityResult) -> tuple[float, float]:
+    """phi at the maximum of the FBA and of the null susceptibility."""
+    chi_fba, chi_null = susceptibility(result)
+    grid = result.complexity_grid
+    return grid[chi_fba.argmax()], grid[chi_null.argmax()]
 
 
 # ---------------------------------------------------------------- panels
 # legend: True = inside the panel at `loc`, "below" = under the axes (paper layout), False = none
-def panel_pgrow(a, r, legend=True):
-    lo, hi = r["ci"]
-    a.fill_between(r["phis"], lo, hi, color=style.C["fba"], alpha=style.C["ci_alpha"], lw=0,
-                   label="95% CI")
-    a.plot(r["phis"], r["P"], color=style.C["fba"], label="FBA")
-    a.plot(r["phis"], r["phis"] ** r["E"], **style.C["null"], label=r"null $\phi^E$")
-    a.plot(r["phis"], r["S"] ** r["k"], **style.C["meanfield"], label=r"mean-field $S^k$")
-    a.set(xlim=r["xlim"], ylim=(-0.02, 1.02), xlabel=style.LABEL["phi"], ylabel=style.LABEL["pgrow"])
-    style.note(a, rf"$E$={r['E']}, $k$={r['k']}")
-    style.legend(a, legend, "center left")
+def panel_pgrow(ax: Axes, result: ComplexityResult, legend: bool | str = True) -> None:
+    """(a) P_grow with its Wilson band, the null phi^E and mean-field S^k."""
+    grid = result.complexity_grid
+    low, high = result.p_grow_ci
+    ax.fill_between(grid, low, high, color=style.C["fba"], alpha=style.C["ci_alpha"], lw=0,
+                    label="95% CI")
+    ax.plot(grid, result.p_grow, color=style.C["fba"], label="FBA")
+    ax.plot(grid, result.p_grow_null, **style.C["null"], label=r"null $\phi^E$")
+    ax.plot(grid, result.producible_fraction ** result.n_precursors, **style.C["meanfield"],
+            label=r"mean-field $S^k$")
+    ax.set(xlim=result.xlim, ylim=(-0.02, 1.02), xlabel=style.LABEL["phi"],
+           ylabel=style.LABEL["pgrow"])
+    style.note(ax, rf"$E$={result.n_essential}, $k$={result.n_precursors}")
+    style.legend(ax, legend, "center left")
 
 
-def panel_thresholds(a, r, legend=True):
-    x0, x1 = r["xlim"]
-    bins = np.linspace(x0, x1, HIST_BINS[r["m"]])
-    a.hist(r["phi_star"], bins, density=True, color=style.C["fba"], alpha=.6,
-           label=r"FBA $\phi^*_i$")
-    a.plot(r["phis"], stats.beta.pdf(r["phis"], r["E"], 1), **style.C["null"],
-           label=r"null Beta($E$,1)")
-    a.axvline(r["phi_star"].mean(), color=style.C["fba"], lw=0.8)
-    a.set(xlim=r["xlim"], xlabel=style.LABEL["phistar"], ylabel=style.LABEL["density"])
-    style.note(a, rf"KS $p$={r['ks_p']:.2g}")
-    style.legend(a, legend, "center left")
+def panel_thresholds(ax: Axes, result: ComplexityResult, legend: bool | str = True) -> None:
+    """(b) histogram of phi*_i against the Beta(E, 1) density."""
+    bins = np.linspace(*result.xlim, HIST_BINS[result.model_id])
+    ax.hist(result.complexity_threshold, bins, density=True, color=style.C["fba"], alpha=.6,
+            label=r"FBA $\phi^*_i$")
+    ax.plot(result.complexity_grid, stats.beta.pdf(result.complexity_grid, result.n_essential, 1),
+            **style.C["null"], label=r"null Beta($E$,1)")
+    ax.axvline(result.complexity_threshold.mean(), color=style.C["fba"], lw=0.8)
+    ax.set(xlim=result.xlim, xlabel=style.LABEL["phistar"], ylabel=style.LABEL["density"])
+    style.note(ax, rf"KS $p$={result.ks_p:.2g}")
+    style.legend(ax, legend, "center left")
 
 
-def _chi(r):
-    """FBA and null susceptibilities and their peak positions on the panel grid."""
-    phi_e = r["phis"] ** r["E"]
-    chi_fba, chi_null = r["P"] * (1 - r["P"]), phi_e * (1 - phi_e)
-    return chi_fba, chi_null, r["phis"][chi_fba.argmax()], r["phis"][chi_null.argmax()]
+def panel_susceptibility(ax: Axes, result: ComplexityResult, legend: bool | str = True) -> None:
+    """(c) FBA and null susceptibilities."""
+    chi_fba, chi_null = susceptibility(result)
+    ax.plot(result.complexity_grid, chi_null, **style.C["null"], label=r"null: $\phi^E(1-\phi^E)$")
+    ax.plot(result.complexity_grid, chi_fba, color=style.C["fba"], label=r"FBA: $P(1-P)$")
+    ax.set(xlim=result.xlim, ylim=(-0.005, 0.265), xlabel=style.LABEL["phi"],
+           ylabel=r"susceptibility $\chi$")
+    style.legend(ax, legend, "center right" if result.model_id == "iML1515" else "upper left")
 
 
-def panel_order_param(a, r, legend=True):
-    chi_fba, chi_null, _, _ = _chi(r)
-    a.plot(r["phis"], chi_null, **style.C["null"],    label=r"null: $\phi^E(1-\phi^E)$")
-    a.plot(r["phis"], chi_fba, color=style.C["fba"],  label=r"FBA: $P(1-P)$")
-    a.set(xlim=r["xlim"], ylim=(-0.005, 0.265), xlabel=style.LABEL["phi"],
-          ylabel=r"susceptibility $\chi$")
-    style.legend(a, legend, "center right" if r["m"] == "iML1515" else "upper left")
-
-
-def panel_ratio(a, r, legend=True):
+def panel_ratio(ax: Axes, result: ComplexityResult, legend: bool | str = True) -> None:
+    """(d) null_ratio R = P_grow / phi^E (0 where P_grow = 0)."""
     with np.errstate(divide="ignore", invalid="ignore"):
-        R = np.where(r["P"] > 0, r["P"] / r["phis"] ** r["E"], 0)
-    a.plot(r["phis"], R, color=style.C["fba"], label=r"$R = P_{\rm grow}/\phi^E$")
-    a.axhline(1, color="k", lw=.6)
-    a.set(xlim=r["xlim"], xlabel=style.LABEL["phi"])
-    style.legend(a, legend, "lower right")
+        null_ratio = np.where(result.p_grow > 0, result.p_grow / result.p_grow_null, 0)
+    ax.plot(result.complexity_grid, null_ratio, color=style.C["fba"],
+            label=r"$R = P_{\rm grow}/\phi^E$")
+    ax.axhline(1, color="k", lw=.6)
+    ax.set(xlim=result.xlim, xlabel=style.LABEL["phi"])
+    style.legend(ax, legend, "lower right")
 
 
-PANELS = [panel_pgrow, panel_thresholds, panel_order_param, panel_ratio]
+PANELS = [panel_pgrow, panel_thresholds, panel_susceptibility, panel_ratio]
 
 
-def plot(axes, models=MODELS, panels=PANELS, legend="below"):
-    """Draw rows = models, cols = panels into a 2-D array of axes. Returns the loaded data.
+def plot(axes, models: list[str] = MODELS, panels=PANELS,
+         legend: bool | str = "below") -> list[ComplexityResult]:
+    """Draw rows = models, cols = panels into a 2-D array of axes. Returns the loaded results.
 
     legend="below": one legend under each column (bottom row's handles; the rows
     share line meanings). legend=True: a legend inside every panel.
     """
-    rs = []
+    results = []
     last = len(models) - 1
-    for row, m in enumerate(models):
-        r = load(m)
-        rs.append(r)
-        for col, fn in enumerate(panels):
-            fn(axes[row, col], r, legend=legend if (legend is True or row == last) else False)
-    return rs
+    for row, model_id in enumerate(models):
+        result = load(model_id)
+        results.append(result)
+        for col, panel in enumerate(panels):
+            panel(axes[row, col], result,
+                  legend=legend if (legend is True or row == last) else False)
+    return results
 
 
-def make(target="paper"):
+def make(target: str = "paper") -> Figure:
+    """The full figure, with panel letters and the model name as a row header."""
     style.use(target)
     fig, axes = plt.subplots(2, 4, figsize=style.size("paper_full", aspect=0.66),
                              layout="constrained")
-    rs = plot(axes)
-    for r in rs:
-        print(report(r))
+    for result in plot(axes):
+        print(report(result))
     style.panel_labels(axes.flat, x=-0.30)
-    # model name as a row header next to the first panel letter
-    for row, m in enumerate(MODELS):
-        axes[row, 0].text(-0.08, 1.02, style.MODEL_LABEL[m], transform=axes[row, 0].transAxes,
-                          ha="left", va="bottom")
+    for row, model_id in enumerate(MODELS):
+        axes[row, 0].text(-0.08, 1.02, style.MODEL_LABEL[model_id],
+                          transform=axes[row, 0].transAxes, ha="left", va="bottom")
     return fig
 
 
-def summary():
+def summary() -> dict[str, float | int | None]:
     """FBA phi*, Beta(E, 1) null, KS p, mean-field phi_c and Delta, per model."""
     out = {}
-    for m in MODELS:
-        r, s = load(m), style.MODEL_SLUG[m]
-        ps, N = r["phi_star"], r["N"]
-        out.update({f"{s}.N": N, f"{s}.E": r["E"], f"{s}.k": r["k"], f"{s}.n_reps": r["n_reps"],
-                    f"{s}.phi_star_mean": float(ps.mean()), f"{s}.phi_star_sd": float(ps.std(ddof=1)),
-                    f"{s}.removed_mean": float(N * (1 - ps.mean())), f"{s}.removed_sd": float(N * ps.std(ddof=1)),
-                    f"{s}.nstar_min": int(round(ps.min() * N)), f"{s}.nstar_max": int(round(ps.max() * N)),
-                    f"{s}.null_mean": r["null_mean"], f"{s}.null_sd": float(r["null_sd"]),
-                    f"{s}.ks_p": float(r["ks_p"]), f"{s}.phi_c_mf": r["phi_c_mf"],
-                    f"{s}.delta": None if r["phi_c_mf"] is None else float(ps.mean() - r["phi_c_mf"]),
-                    f"{s}.chi_peak_fba": float(_chi(r)[2])})
+    for model_id in MODELS:
+        result, slug = load(model_id), style.MODEL_SLUG[model_id]
+        threshold, n_internal = result.complexity_threshold, result.n_internal
+        gap = result.threshold_gap
+        out.update({
+            f"{slug}.N": n_internal, f"{slug}.E": result.n_essential,
+            f"{slug}.k": result.n_precursors, f"{slug}.n_reps": result.n_reps,
+            f"{slug}.phi_star_mean": float(threshold.mean()),
+            f"{slug}.phi_star_sd": float(threshold.std(ddof=1)),
+            f"{slug}.removed_mean": float(n_internal * (1 - threshold.mean())),
+            f"{slug}.removed_sd": float(n_internal * threshold.std(ddof=1)),
+            f"{slug}.nstar_min": int(round(threshold.min() * n_internal)),
+            f"{slug}.nstar_max": int(round(threshold.max() * n_internal)),
+            f"{slug}.null_mean": result.null_mean, f"{slug}.null_sd": float(result.null_sd),
+            f"{slug}.ks_p": float(result.ks_p), f"{slug}.phi_c_mf": result.critical_complexity,
+            f"{slug}.delta": None if gap is None else float(gap),
+            f"{slug}.chi_peak_fba": float(susceptibility_peaks(result)[0])})
     return out
 
 
-def main():
+def main() -> None:
     """Render the paper figure and save it through style.save_fig."""
     fig = make("paper")
-    for p in style.save_fig(fig, "fig03_complexity", "paper", inputs=inputs()):
-        print("wrote", p)
+    for path in style.save_fig(fig, "fig03_complexity", "paper", inputs=inputs()):
+        print("wrote", path)
 
 
 if __name__ == "__main__":

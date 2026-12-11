@@ -1,115 +1,159 @@
 """Fig. 4 (fig:richness): richness sweep on the complete network, both models.
 
-Ported from notebook cell B7 "# Richness sweep (complete network)" (iML nb idx 32,
-ECcore nb idx 33; was archive:results/richness_ec_core.png and archive:results/richness_iML1515.png).
-Reads only the cached B7 outputs; no FBA is run here.
+Reads only data/richness_<model>.npz (`percfba.run richness`); no FBA is run here.
+Writes out/paper/fig04_richness.{pdf,png} through main().
 
 One panel per model: P_grow(f) with 95% Wilson band, null f^{E_m}, mean-field S^k
-(mean-field evaluated at phi = 1 with supplied fraction f * f_supplied, as in B7).
+(mean-field evaluated at phi = 1 with supplied fraction f * f_supplied).
 """
 from __future__ import annotations
 
+from dataclasses import dataclass
+from pathlib import Path
 
 import numpy as np
 import matplotlib.pyplot as plt
+from matplotlib.axes import Axes
+from matplotlib.figure import Figure
+from scipy import stats
 
-from percfba import style, paths  # noqa: E402
-from percfba.meanfield import K_PRECURSORS, critical_richness  # noqa: E402
-from percfba.sweeps import wilson, p_grow  # noqa: E402
+from percfba import style, paths
+from percfba.meanfield import K_PRECURSORS, critical_richness
+from percfba.sweeps import wilson, p_grow
 
 MODELS = ["textbook", "iML1515"]
-NPZ = {"textbook": "richness_textbook.npz", "iML1515": "richness_iML1515.npz"}
 
 
-def inputs():
-    return [paths.data(NPZ[m]) for m in MODELS]
+@dataclass
+class RichnessResult:
+    """The richness sweep of one model, evaluated on a fine plotting grid.
+
+    richness_threshold : f*_i = n*_i / M, one per replicate.
+    richness_grid : 1001 points over [0, 1]; p_grow is exact there (computed from the thresholds).
+    p_grow_ci : (low, high) 95% Wilson band of p_grow.
+    producible_fraction : mean-field S interpolated onto richness_grid.
+    critical_richness : mean-field f_c (steepest S on the cached grid), None if no jump.
+    """
+    model_id: str
+    n_exchanges: int
+    n_essential_exchanges: int
+    n_precursors: int
+    n_reps: int
+    richness_threshold: np.ndarray
+    richness_grid: np.ndarray
+    p_grow: np.ndarray
+    p_grow_ci: tuple[np.ndarray, np.ndarray]
+    producible_fraction: np.ndarray
+    critical_richness: float | None
+
+    @property
+    def null_mean(self) -> float:
+        """Mean of Beta(E_m, 1), the null distribution of f*."""
+        return self.n_essential_exchanges / (self.n_essential_exchanges + 1)
 
 
-def load(m):
-    """Everything the panel needs for model m, computed from the cached sweep."""
-    d = np.load(paths.data(NPZ[m]))
-    M, E_m, k = int(d["M"]), int(d["E_m"]), K_PRECURSORS[m]
-    nstar = d["nstar_f"]
-    fs = np.linspace(0, 1, 1001)  # fine grid: P_grow is exact from the thresholds
-    P = p_grow(nstar, M, fs)
-    S = d["S_mf_f"]
-    return dict(m=m, M=M, E_m=E_m, k=k, n_reps=len(nstar), f_star=nstar / M,
-                fs=fs, P=P, ci=wilson(P, len(nstar)),
-                S=np.interp(fs, d["fs"], S),
-                f_c_mf=critical_richness(d["fs"], S))
+def inputs() -> list[Path]:
+    return [paths.data(f"richness_{model_id}.npz") for model_id in MODELS]
 
 
-def report(r):
-    return (f"{r['m']}: {r['n_reps']} reps, M = {r['M']} nutrients, E_m = {r['E_m']}, "
-            f"k = {r['k']}; f* = {r['f_star'].mean():.3f} +/- {r['f_star'].std(ddof=1):.3f} (SD); "
-            f"null mean E_m/(E_m+1) = {r['E_m'] / (r['E_m'] + 1):.3f}; "
+def load(model_id: str) -> RichnessResult:
+    """Everything the panel needs for one model, computed from the cached sweep."""
+    data = np.load(paths.data(f"richness_{model_id}.npz"))
+    n_exchanges = int(data["M"])
+    threshold_index = data["nstar_f"]
+    richness_grid = np.linspace(0, 1, 1001)
+    p = p_grow(threshold_index, n_exchanges, richness_grid)
+    return RichnessResult(
+        model_id=model_id, n_exchanges=n_exchanges, n_essential_exchanges=int(data["E_m"]),
+        n_precursors=K_PRECURSORS[model_id], n_reps=len(threshold_index),
+        richness_threshold=threshold_index / n_exchanges, richness_grid=richness_grid,
+        p_grow=p, p_grow_ci=wilson(p, len(threshold_index)),
+        producible_fraction=np.interp(richness_grid, data["fs"], data["S_mf_f"]),
+        critical_richness=critical_richness(data["fs"], data["S_mf_f"]))
+
+
+def report(result: RichnessResult) -> str:
+    """f*, the null mean, the mean-field f_c and the range of S."""
+    threshold, S = result.richness_threshold, result.producible_fraction
+    return (f"{result.model_id}: {result.n_reps} reps, M = {result.n_exchanges} nutrients, "
+            f"E_m = {result.n_essential_exchanges}, k = {result.n_precursors}; "
+            f"f* = {threshold.mean():.3f} +/- {threshold.std(ddof=1):.3f} (SD); "
+            f"null mean E_m/(E_m+1) = {result.null_mean:.3f}; "
             "mean-field f_c (steepest S) = "
-            + ("none" if r["f_c_mf"] is None else f"{r['f_c_mf']:.3f}")
-            + f"; S(f) range {r['S'].min():.3f}-{r['S'].max():.3f}")
+            + ("none" if result.critical_richness is None else f"{result.critical_richness:.3f}")
+            + f"; S(f) range {S.min():.3f}-{S.max():.3f}")
 
 
 # ---------------------------------------------------------------- panel
-def panel_pgrow(a, r, legend=True):
-    """legend: True = inside the panel, False = none (paper uses a figure legend)."""
-    lo, hi = r["ci"]
-    a.fill_between(r["fs"], lo, hi, color=style.C["fba"], alpha=style.C["ci_alpha"], lw=0,
-                   label="95% CI")
-    a.plot(r["fs"], r["P"], color=style.C["fba"], label="FBA")
-    a.plot(r["fs"], r["fs"] ** r["E_m"], **style.C["null"], label=r"null $f^{E_m}$")
-    a.plot(r["fs"], r["S"] ** r["k"], **style.C["meanfield"], label=r"mean-field $S^k$")
-    a.set(xlim=(0, 1), ylim=(-0.02, 1.02), xlabel=style.LABEL["f"])
-    style.note(a, rf"$M$={r['M']}, $E_m$={r['E_m']}, $k$={r['k']}")
+def panel_pgrow(ax: Axes, result: RichnessResult, legend: bool = True) -> None:
+    """P_grow(f), its Wilson band, the null f^{E_m} and mean-field S^k.
+
+    legend: True = inside the panel, False = none (the paper uses a figure legend)."""
+    grid = result.richness_grid
+    low, high = result.p_grow_ci
+    ax.fill_between(grid, low, high, color=style.C["fba"], alpha=style.C["ci_alpha"], lw=0,
+                    label="95% CI")
+    ax.plot(grid, result.p_grow, color=style.C["fba"], label="FBA")
+    ax.plot(grid, grid ** result.n_essential_exchanges, **style.C["null"], label=r"null $f^{E_m}$")
+    ax.plot(grid, result.producible_fraction ** result.n_precursors, **style.C["meanfield"],
+            label=r"mean-field $S^k$")
+    ax.set(xlim=(0, 1), ylim=(-0.02, 1.02), xlabel=style.LABEL["f"])
+    style.note(ax, rf"$M$={result.n_exchanges}, $E_m$={result.n_essential_exchanges}, "
+               rf"$k$={result.n_precursors}")
     if legend:
-        a.legend(loc="center left")
+        ax.legend(loc="center left")
 
 
-def plot(axes, models=MODELS, legend=False):
-    rs = []
-    for a, m in zip(axes, models):
-        r = load(m)
-        rs.append(r)
-        panel_pgrow(a, r, legend=legend)
+def plot(axes, models: list[str] = MODELS, legend: bool = False) -> list[RichnessResult]:
+    """One panel per model into a row of axes. Returns the loaded results."""
+    results = []
+    for ax, model_id in zip(axes, models):
+        result = load(model_id)
+        results.append(result)
+        panel_pgrow(ax, result, legend=legend)
     axes[0].set_ylabel(style.LABEL["pgrow"])
-    return rs
+    return results
 
 
-def make(target="paper"):
+def make(target: str = "paper") -> Figure:
+    """The full figure, with model headers, panel letters and one figure legend."""
     style.use(target)
     fig, axes = plt.subplots(1, 2, figsize=style.size("paper_full", aspect=0.36),
                              sharey=True, layout="constrained")
-    rs = plot(axes)
-    for r in rs:
-        print(report(r))
+    for result in plot(axes):
+        print(report(result))
     style.panel_labels(axes, x=-0.12)
-    for a, m in zip(axes, MODELS):
-        # model name as a header next to the panel letter
-        a.text(0.07, 1.02, style.MODEL_LABEL[m], transform=a.transAxes, ha="left", va="bottom")
-    h, lab = axes[0].get_legend_handles_labels()
-    fig.legend(h, lab, loc="outside lower center", ncol=len(h), frameon=False)
+    for ax, model_id in zip(axes, MODELS):
+        ax.text(0.07, 1.02, style.MODEL_LABEL[model_id], transform=ax.transAxes,
+                ha="left", va="bottom")
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="outside lower center", ncol=len(handles), frameon=False)
     return fig
 
 
-def summary():
+def summary() -> dict[str, float | int | None]:
     """FBA f*, null E_m/(E_m+1), KS p vs Beta(E_m, 1), mean-field f_c and S(f) range, per model."""
-    from scipy import stats
     out = {}
-    for m in MODELS:
-        r, s = load(m), style.MODEL_SLUG[m]
-        fs = r["f_star"]
-        out.update({f"{s}.M": r["M"], f"{s}.E_m": r["E_m"], f"{s}.n_reps": r["n_reps"],
-                    f"{s}.f_star_mean": float(fs.mean()), f"{s}.f_star_sd": float(fs.std(ddof=1)),
-                    f"{s}.null_mean": r["E_m"] / (r["E_m"] + 1),
-                    f"{s}.ks_p": float(stats.kstest(fs, "beta", args=(r["E_m"], 1)).pvalue),
-                    f"{s}.f_c_mf": r["f_c_mf"],
-                    f"{s}.S_min": float(r["S"].min()), f"{s}.S_max": float(r["S"].max())})
+    for model_id in MODELS:
+        result, slug = load(model_id), style.MODEL_SLUG[model_id]
+        threshold, E_m = result.richness_threshold, result.n_essential_exchanges
+        out.update({
+            f"{slug}.M": result.n_exchanges, f"{slug}.E_m": E_m, f"{slug}.n_reps": result.n_reps,
+            f"{slug}.f_star_mean": float(threshold.mean()),
+            f"{slug}.f_star_sd": float(threshold.std(ddof=1)),
+            f"{slug}.null_mean": result.null_mean,
+            f"{slug}.ks_p": float(stats.kstest(threshold, "beta", args=(E_m, 1)).pvalue),
+            f"{slug}.f_c_mf": result.critical_richness,
+            f"{slug}.S_min": float(result.producible_fraction.min()),
+            f"{slug}.S_max": float(result.producible_fraction.max())})
     return out
 
 
-def main():
+def main() -> None:
     """Render the paper figure and save it through style.save_fig."""
     fig = make("paper")
-    for p in style.save_fig(fig, "fig04_richness", "paper", inputs=inputs()):
-        print("wrote", p)
+    for path in style.save_fig(fig, "fig04_richness", "paper", inputs=inputs()):
+        print("wrote", path)
 
 
 if __name__ == "__main__":
