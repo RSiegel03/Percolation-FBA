@@ -79,19 +79,13 @@ def f_handles():
     return [Line2D([], [], color="0.25", ls=ls, label=f"$f$ = {f:.2f}") for f, ls in F_STYLES]
 
 
-def _legend(a, handles, legend, title, loc):
-    if legend == "below":
-        style.legend_below(a, handles=handles, title=title, ncol=2)
-    elif legend:
-        a.legend(handles=handles, title=title, loc=loc)
-
-
 # ---------------------------------------------------------------- panels
 def panel_S(a, r, legend=True):
     for (alpha, f), (S, _) in r["curves"].items():
         a.plot(PHIS, S, color=ALPHA_COLOR[alpha], ls=dict(F_STYLES)[f])
     a.set(xlim=(0, 1), ylim=(0, 1.02), xlabel=style.LABEL["phi"], ylabel=style.LABEL["S"])
-    _legend(a, alpha_handles(), legend, r"producers $\sim$ Zipf($\alpha$)", "upper left")
+    style.legend(a, legend, "upper left", ncol_below=2, handles=alpha_handles(),
+                 title=r"producers $\sim$ Zipf($\alpha$)")
 
 
 def panel_viability(a, r, legend=True):
@@ -99,17 +93,15 @@ def panel_viability(a, r, legend=True):
         a.plot(PHIS, S ** K_TARGETS, color=ALPHA_COLOR[alpha], ls=dict(F_STYLES)[f])
     a.set(xlim=(0, 1), ylim=(-0.02, 1.02), xlabel=style.LABEL["phi"],
           ylabel=r"$P_{\rm grow} \approx S^k$")
-    a.text(0.04, 0.96, rf"$k$ = {K_TARGETS}", transform=a.transAxes, ha="left", va="top",
-           fontsize="small")
-    _legend(a, f_handles(), legend, "richness", "upper left")
+    style.note(a, rf"$k$ = {K_TARGETS}")
+    style.legend(a, legend, "upper left", ncol_below=2, handles=f_handles(), title="richness")
 
 
 def panel_map(a, r):
     im = a.pcolormesh(PHI_GRID, F_GRID, r["S_pd"], shading="auto", cmap=style.SEQ_CMAP,
                       vmin=0, vmax=1, rasterized=True)
     a.set(xlabel=style.LABEL["phi"], ylabel=style.LABEL["f"])
-    a.text(0.04, 0.96, rf"$\alpha$ = {ALPHA_MAP}", transform=a.transAxes, ha="left", va="top",
-           fontsize="small", color="w")
+    style.note(a, rf"$\alpha$ = {ALPHA_MAP}", color="w")
     return im
 
 

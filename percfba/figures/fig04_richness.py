@@ -58,8 +58,7 @@ def panel_pgrow(a, r, legend=True):
     a.plot(r["fs"], r["fs"] ** r["E_m"], **style.C["null"], label=r"null $f^{E_m}$")
     a.plot(r["fs"], r["S"] ** r["k"], **style.C["meanfield"], label=r"mean-field $S^k$")
     a.set(xlim=(0, 1), ylim=(-0.02, 1.02), xlabel=style.LABEL["f"])
-    a.text(0.04, 0.96, rf"$M$={r['M']}, $E_m$={r['E_m']}, $k$={r['k']}",
-           transform=a.transAxes, ha="left", va="top", fontsize="small")
+    style.note(a, rf"$M$={r['M']}, $E_m$={r['E_m']}, $k$={r['k']}")
     if legend:
         a.legend(loc="center left")
 

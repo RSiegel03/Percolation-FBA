@@ -17,6 +17,8 @@ import importlib
 import json
 import os
 import re
+from pathlib import Path
+from typing import Callable
 
 import numpy as np
 
@@ -28,68 +30,80 @@ MODELS = ["textbook", "iML1515"]
 DIGITS = "Zero One Two Three Four Five Six Seven Eight Nine".split()
 
 
-def _rel(p):
-    return os.path.relpath(p, paths.ROOT)
+Value = bool | int | float | str | None
+Group = tuple[dict[str, Value], list[Path]]       # values by key, and the files they come from
 
 
-def meanfield_inputs():
+def _relative(path: Path | str) -> str:
+    return os.path.relpath(path, paths.ROOT)
+
+
+def meanfield_inputs() -> Group:
     """Degree statistics behind the mean-field model (Table 1), per model."""
-    out, src = {}, []
-    for m in MODELS:
-        f = paths.data(f"meanfield_inputs_{m}.npz")
-        d, s = np.load(f), style.MODEL_SLUG[m]
-        sub, prod = d["sub_pmf"], d["prod_pmf"]
-        out.update({f"{s}.mean_substrates": float(np.dot(np.arange(len(sub)), sub)),
-                    f"{s}.mean_producers": float(np.dot(np.arange(len(prod)), prod)),
-                    f"{s}.pct_single_substrate": float(100 * sub[1]),
-                    f"{s}.k": int(d["k"]), f"{s}.k_all": int(d["k_all"]),
-                    f"{s}.f_supplied": float(d["f_supplied"])})
-        src.append(f)
-    return out, src
+    values, sources = {}, []
+    for model_id in MODELS:
+        path = paths.data(f"meanfield_inputs_{model_id}.npz")
+        data, slug = np.load(path), style.MODEL_SLUG[model_id]
+        substrate_pmf, producer_pmf = data["sub_pmf"], data["prod_pmf"]
+        values.update({
+            f"{slug}.mean_substrates": float(np.dot(np.arange(len(substrate_pmf)), substrate_pmf)),
+            f"{slug}.mean_producers": float(np.dot(np.arange(len(producer_pmf)), producer_pmf)),
+            f"{slug}.pct_single_substrate": float(100 * substrate_pmf[1]),
+            f"{slug}.k": int(data["k"]), f"{slug}.k_all": int(data["k_all"]),
+            f"{slug}.f_supplied": float(data["f_supplied"])})
+        sources.append(path)
+    return values, sources
 
 
-def network():
+def network() -> Group:
     """§4.1 / Table 2 structure statistics (percfba.network_stats output files)."""
-    out, src = {}, []
-    for m in MODELS:
-        f = paths.data(f"network_stats_{m}.json")
-        s = style.MODEL_SLUG[m]
-        out.update({f"{s}.{k}": v for k, v in json.loads(f.read_text()).items()
-                    if isinstance(v, (int, float))})
-        src.append(f)
-    return out, src
+    values, sources = {}, []
+    for model_id in MODELS:
+        path = paths.data(f"network_stats_{model_id}.json")
+        slug = style.MODEL_SLUG[model_id]
+        values.update({f"{slug}.{key}": value for key, value in json.loads(path.read_text()).items()
+                       if isinstance(value, (int, float))})
+        sources.append(path)
+    return values, sources
 
 
-def collect():
-    """{key: {value, source, function}} for every reported number."""
-    groups = [("meanfield", "percfba.values.meanfield_inputs", meanfield_inputs),
-              ("network", "percfba.values.network", network)]
+def collect() -> dict[str, dict]:
+    """{key: {value, source, function}} for every reported number.
+
+    Keys are "<group>.<model slug>.<name>", the group being "meanfield", "network" or the
+    figure number (e.g. "fig03"); each figure module contributes its summary()."""
+    groups: list[tuple[str, str, Callable[[], Group]]] = [
+        ("meanfield", "percfba.values.meanfield_inputs", meanfield_inputs),
+        ("network", "percfba.values.network", network)]
     for name in FIGURES:
-        mod = importlib.import_module(f"percfba.figures.{name}")
-        groups.append((name.split("_")[0], f"{mod.__name__}.summary",
-                       lambda mod=mod: (mod.summary(), mod.inputs())))
+        module = importlib.import_module(f"percfba.figures.{name}")
+        groups.append((name.split("_")[0], f"{module.__name__}.summary",
+                       lambda module=module: (module.summary(), module.inputs())))
     values = {}
-    for group, fn, get in groups:
-        vals, src = get()
-        for k, v in vals.items():
-            values[f"{group}.{k}"] = dict(value=_plain(v), source=[_rel(p) for p in src], function=fn)
+    for group, function, get in groups:
+        group_values, sources = get()
+        for key, value in group_values.items():
+            values[f"{group}.{key}"] = dict(value=_plain(value),
+                                            source=[_relative(p) for p in sources],
+                                            function=function)
     return values
 
 
-def _plain(v):
-    return v if v is None or isinstance(v, (bool, int, float, str)) else v.item()
+def _plain(value) -> Value:
+    """A JSON-ready Python scalar (numpy scalars become their Python type)."""
+    return value if value is None or isinstance(value, (bool, int, float, str)) else value.item()
 
 
-def _camel(part):
+def _camel(part: str) -> str:
     words = re.split(r"[^A-Za-z0-9]+", part)
-    s = "".join(w[:1].upper() + w[1:] for w in words if w)
-    return re.sub(r"\d", lambda m: DIGITS[int(m.group())], s)
+    name = "".join(w[:1].upper() + w[1:] for w in words if w)
+    return re.sub(r"\d", lambda digit: DIGITS[int(digit.group())], name)
 
 
-def macro_names(keys):
+def macro_names(keys: list[str]) -> dict[str, str]:
     """key 'fig03.core.phi_star_mean' -> 'PhiStarMeanCore' (group prefixed only on a clash)."""
-    def short(k):
-        group, *rest = k.split(".")
+    def short(key: str) -> str:
+        _group, *rest = key.split(".")
         rest = ["iml" if x == "iml1515" else x for x in rest]
         return _camel(rest[-1]) + "".join(_camel(x) for x in rest[:-1])
     names = [short(k) for k in keys]
@@ -97,33 +111,35 @@ def macro_names(keys):
     return {k: (_camel(k.split(".")[0]) + n if n in clash else n) for k, n in zip(keys, names)}
 
 
-def _tex(v):
-    if v is None:
+def _tex(value: Value) -> str:
+    """A value as LaTeX: thousands separators for integers, 4 significant digits otherwise."""
+    if value is None:
         return "none"
-    if isinstance(v, bool) or isinstance(v, int):
-        return f"{v:,}".replace(",", "{,}")
-    if v != 0 and (abs(v) < 1e-3 or abs(v) >= 1e5):
-        m, e = f"{v:.2e}".split("e")
-        return f"\\ensuremath{{{m}\\times10^{{{int(e)}}}}}"
-    return f"{v:.4g}"
+    if isinstance(value, (bool, int)):
+        return f"{value:,}".replace(",", "{,}")
+    if value != 0 and (abs(value) < 1e-3 or abs(value) >= 1e5):
+        mantissa, exponent = f"{value:.2e}".split("e")
+        return f"\\ensuremath{{{mantissa}\\times10^{{{int(exponent)}}}}}"
+    return f"{value:.4g}"
 
 
-def write(values):
+def write(values: dict[str, dict]) -> list[Path]:
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "values.json").write_text(json.dumps(values, indent=1) + "\n")
     names = macro_names(list(values))
     if len(set(names.values())) != len(names):
         raise ValueError("two values.json keys map to the same LaTeX macro name; rename one key")
     lines = ["% Generated by `python -m percfba.values` from the data folder; do not edit."]
-    lines += [f"\\newcommand{{\\{names[k]}}}{{{_tex(v['value'])}}}  % {k}" for k, v in values.items()]
+    lines += [f"\\newcommand{{\\{names[key]}}}{{{_tex(entry['value'])}}}  % {key}"
+              for key, entry in values.items()]
     (OUT / "values.tex").write_text("\n".join(lines) + "\n")
     return [OUT / "values.json", OUT / "values.tex"]
 
 
-def main():
+def main() -> None:
     values = collect()
-    for p in write(values):
-        print("wrote", p)
+    for path in write(values):
+        print("wrote", path)
     print(f"{len(values)} values")
 
 

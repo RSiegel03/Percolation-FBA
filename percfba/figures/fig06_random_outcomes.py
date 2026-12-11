@@ -59,13 +59,6 @@ def report(r):
 
 
 # ---------------------------------------------------------------- panels
-def _legend(a, legend, loc):
-    if legend == "below":
-        style.legend_below(a, pad=0.32)
-    elif legend:
-        a.legend(loc=loc)
-
-
 def panel_outcomes(a, r, legend=True):
     x = np.arange(len(MODELS))
     bottom = np.zeros(len(MODELS))
@@ -82,7 +75,7 @@ def panel_outcomes(a, r, legend=True):
                      for m in MODELS])
     a.set(xlim=(-0.6, len(MODELS) - 0.4), ylim=(0, 100),
           ylabel=f"randomized networks\n(%, $n$ = {r['n']:,})")
-    _legend(a, legend, "upper left")
+    style.legend(a, legend, "upper left", pad_below=0.32)
 
 
 def panel_missing(a, r, m="iML1515", legend=True):
@@ -102,7 +95,7 @@ def panel_missing(a, r, m="iML1515", legend=True):
           xlabel=f"biomass precursors not producible (of {x['n_prec']})",
           ylabel="randomized networks")
     a.text(0.97, 0.96, style.MODEL_LABEL[m], transform=a.transAxes, ha="right", va="top")
-    _legend(a, legend, "upper right")
+    style.legend(a, legend, "upper right", pad_below=0.32)
 
 
 def plot(axes, legend="below"):

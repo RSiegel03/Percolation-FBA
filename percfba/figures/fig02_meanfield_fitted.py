@@ -74,17 +74,6 @@ def f_handles():
     return [Line2D([], [], color="0.25", ls=ls, label=lab) for ls, lab in zip(F_LS, labels)]
 
 
-def _legend(a, handles, legend, loc):
-    if legend == "below":
-        style.legend_below(a, handles=handles)
-    elif legend:
-        a.legend(handles=handles, loc=loc)
-
-
-def _note(a, text, **kw):
-    a.text(0.04, 0.96, text, transform=a.transAxes, ha="left", va="top", fontsize="small", **kw)
-
-
 # ---------------------------------------------------------------- panels
 def panel_S(a, r, legend=True):
     for f, ls in r["f_styles"]:
@@ -92,9 +81,9 @@ def panel_S(a, r, legend=True):
         a.plot(PHIS, S_syn, color=SYN, ls=ls)
         a.plot(PHIS, S, color=MF, ls=ls)
     a.set(xlim=(0, 1), ylim=(0, 1.02), xlabel=style.LABEL["phi"], ylabel=style.LABEL["S"])
-    _note(a, rf"$\alpha$ = {r['alpha']:.2f} $\pm$ {r['alpha_se']:.2f}" "\n"
+    style.note(a, rf"$\alpha$ = {r['alpha']:.2f} $\pm$ {r['alpha_se']:.2f}" "\n"
              rf"$n$ = {r['n']}, $p_0$ = {r['p0']:.3f}")
-    _legend(a, pmf_handles(), legend, "center left")
+    style.legend(a, legend, "center left", handles=pmf_handles())
 
 
 def panel_viability(a, r, legend=True):
@@ -104,8 +93,8 @@ def panel_viability(a, r, legend=True):
         a.plot(PHIS, S ** r["k"], color=MF, ls=ls)
     a.set_yscale("symlog", linthresh=1e-5)   # B2d: S^k is tiny for k = 61
     a.set(xlim=(0, 1), ylim=(0, 1.5), xlabel=style.LABEL["phi"], ylabel=r"$P_{\rm grow} \approx S^k$")
-    _note(a, rf"$k$ = {r['k']}")
-    _legend(a, f_handles(), legend, "lower right")
+    style.note(a, rf"$k$ = {r['k']}")
+    style.legend(a, legend, "lower right", handles=f_handles())
 
 
 def panel_map(a, r, legend=True):

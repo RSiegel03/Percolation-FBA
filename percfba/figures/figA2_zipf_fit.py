@@ -81,13 +81,6 @@ def S_handles():
             Line2D([], [], color=NOP0, ls=":", label=r"Zipf fit, $p_0 = 0$")]
 
 
-def _legend(a, handles, legend, loc):
-    if legend == "below":
-        style.legend_below(a, handles=handles, ncol=len(handles))
-    elif legend:
-        a.legend(handles=handles, loc=loc)
-
-
 # ---------------------------------------------------------------- panels
 def panel_pmf(a, r, legend=True):
     k = np.flatnonzero(r["emp"])
@@ -98,7 +91,8 @@ def panel_pmf(a, r, legend=True):
     a.text(0.96, 0.96, rf"$\alpha$ = {r['alpha']:.2f} $\pm$ {r['alpha_se']:.2f}" "\n"
                        rf"$n$ = {r['n']}, $p_0$ = {r['p0']:.3f}",
            transform=a.transAxes, ha="right", va="top", fontsize="small")
-    _legend(a, pmf_handles(), legend, "lower left")
+    handles = pmf_handles()
+    style.legend(a, legend, "lower left", ncol_below=len(handles), handles=handles)
 
 
 def panel_S(a, r, legend=True):
@@ -106,9 +100,9 @@ def panel_S(a, r, legend=True):
     a.plot(PHIS, r["S_fit"], color=FIT, ls="--")
     a.plot(PHIS, r["S_nop0"], color=NOP0, ls=":")
     a.set(xlim=(0, 1), xlabel=style.LABEL["phi"], ylabel=style.LABEL["S"])
-    a.text(0.04, 0.96, rf"$f_{{\rm supplied}}$ = {r['f_supplied']:.3f}", transform=a.transAxes,
-           ha="left", va="top", fontsize="small")
-    _legend(a, S_handles(), legend, "lower right")
+    style.note(a, rf"$f_{{\rm supplied}}$ = {r['f_supplied']:.3f}")
+    handles = S_handles()
+    style.legend(a, legend, "lower right", ncol_below=len(handles), handles=handles)
 
 
 def plot(axes, models=MODELS, legend="below"):

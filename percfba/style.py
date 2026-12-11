@@ -146,3 +146,24 @@ def legend_below(ax, ncol: int = 1, pad: float = 0.30, **kw):
     """Legend centred under an axes (outside it), e.g. one per column of a grid."""
     return ax.legend(loc="upper center", bbox_to_anchor=(0.5, -pad), ncol=ncol,
                      frameon=False, **kw)
+
+
+def legend(ax, where: bool | str, loc: str = "best", ncol_below: int = 1,
+           pad_below: float = 0.30, **kw) -> None:
+    """The legend of a panel, as the panel's `legend=` argument asks.
+
+    Parameters
+    ----------
+    where : "below" puts it under the axes (legend_below, with ncol_below and pad_below);
+        any other true value puts it inside at `loc`; a false value draws no legend.
+    kw : passed to both, e.g. handles or title.
+    """
+    if where == "below":
+        legend_below(ax, ncol=ncol_below, pad=pad_below, **kw)
+    elif where:
+        ax.legend(loc=loc, **kw)
+
+
+def note(ax, text: str, **kw) -> None:
+    """Small text in the top-left corner of a panel (per-model numbers such as E, k, KS p)."""
+    ax.text(0.04, 0.96, text, transform=ax.transAxes, ha="left", va="top", fontsize="small", **kw)

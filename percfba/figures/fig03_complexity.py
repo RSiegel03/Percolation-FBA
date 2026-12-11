@@ -68,19 +68,6 @@ def _fmt(x):
 
 # ---------------------------------------------------------------- panels
 # legend: True = inside the panel at `loc`, "below" = under the axes (paper layout), False = none
-def _legend(a, legend, loc):
-    if legend == "below":
-        style.legend_below(a)
-    elif legend:
-        a.legend(loc=loc)
-
-
-def _note(a, text):
-    """Per-model numbers (E, k, KS p) as small text in the free top-left corner."""
-    a.text(0.04, 0.96, text, transform=a.transAxes, ha="left", va="top",
-           fontsize="small")
-
-
 def panel_pgrow(a, r, legend=True):
     lo, hi = r["ci"]
     a.fill_between(r["phis"], lo, hi, color=style.C["fba"], alpha=style.C["ci_alpha"], lw=0,
@@ -89,8 +76,8 @@ def panel_pgrow(a, r, legend=True):
     a.plot(r["phis"], r["phis"] ** r["E"], **style.C["null"], label=r"null $\phi^E$")
     a.plot(r["phis"], r["S"] ** r["k"], **style.C["meanfield"], label=r"mean-field $S^k$")
     a.set(xlim=r["xlim"], ylim=(-0.02, 1.02), xlabel=style.LABEL["phi"], ylabel=style.LABEL["pgrow"])
-    _note(a, rf"$E$={r['E']}, $k$={r['k']}")
-    _legend(a, legend, "center left")
+    style.note(a, rf"$E$={r['E']}, $k$={r['k']}")
+    style.legend(a, legend, "center left")
 
 
 def panel_thresholds(a, r, legend=True):
@@ -102,8 +89,8 @@ def panel_thresholds(a, r, legend=True):
            label=r"null Beta($E$,1)")
     a.axvline(r["phi_star"].mean(), color=style.C["fba"], lw=0.8)
     a.set(xlim=r["xlim"], xlabel=style.LABEL["phistar"], ylabel=style.LABEL["density"])
-    _note(a, rf"KS $p$={r['ks_p']:.2g}")
-    _legend(a, legend, "center left")
+    style.note(a, rf"KS $p$={r['ks_p']:.2g}")
+    style.legend(a, legend, "center left")
 
 
 def _chi(r):
@@ -119,7 +106,7 @@ def panel_order_param(a, r, legend=True):
     a.plot(r["phis"], chi_fba, color=style.C["fba"],  label=r"FBA: $P(1-P)$")
     a.set(xlim=r["xlim"], ylim=(-0.005, 0.265), xlabel=style.LABEL["phi"],
           ylabel=r"susceptibility $\chi$")
-    _legend(a, legend, "center right" if r["m"] == "iML1515" else "upper left")
+    style.legend(a, legend, "center right" if r["m"] == "iML1515" else "upper left")
 
 
 def panel_ratio(a, r, legend=True):
@@ -128,7 +115,7 @@ def panel_ratio(a, r, legend=True):
     a.plot(r["phis"], R, color=style.C["fba"], label=r"$R = P_{\rm grow}/\phi^E$")
     a.axhline(1, color="k", lw=.6)
     a.set(xlim=r["xlim"], xlabel=style.LABEL["phi"])
-    _legend(a, legend, "lower right")
+    style.legend(a, legend, "lower right")
 
 
 PANELS = [panel_pgrow, panel_thresholds, panel_order_param, panel_ratio]
