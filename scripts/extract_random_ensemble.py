@@ -4,7 +4,7 @@ The degree-preserving randomization sweep (seeds 0..999) was run once, and its
 per-seed results were typed into MOCS1_Project_Random_Network_Comparisons.ipynb
 (cell 6, now on the archive branch) as Python lists. Those lists are copied verbatim
 into data/random_ensemble_1000_lists.json; this script reads them (no FBA) and saves
-them as arrays. To rerun the sweep itself, see scripts/compute_random_ensemble.py.
+them as arrays. To rerun the sweep itself: python -m percfba.run random-ensemble --model both.
 
 Keys written:
   iml_cat            int8[1000]  0 grows, 1 fails Sv = 0 only (waste buildup),

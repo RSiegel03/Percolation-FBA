@@ -189,7 +189,7 @@ def check_needed_biomass_metabolites(G, eps=1e-6):
 
 
 # Per-node data of the Random_Network_Comparisons cell 2 figure (fig07), moved here from
-# scripts/compute_random_structure.py: node classes for every panel plus the summary numbers.
+# the former scripts/compute_random_structure.py: node classes for every panel plus the summary numbers.
 FIG_ZONES = ("scc", "source", "sink", "isolated")
 
 
@@ -226,19 +226,9 @@ def figure_data(G, pos, nodes, protect=PROTECT_IML, biomass=True):
     return d
 
 
-# cell 0: the notebook's iML1515 source (it cached a local iML1515.json copy of the same model)
-IML_URL = ("https://raw.githubusercontent.com/SysBioChalmers/ecModels/main/"
-           "eciML1515/model/iML1515.xml")
-
-
-def load_iml(url=IML_URL, timeout=60.0):
-    """iML1515 as the random-network notebook loaded it (SysBioChalmers/ecModels SBML)."""
-    import io
-
-    import cobra as cb
-    import httpx
-    text = httpx.get(url, follow_redirects=True, timeout=timeout).text
-    return cb.io.read_sbml_model(io.StringIO(text))
+# cell 0 loaded iML1515 from SysBioChalmers/ecModels (eciML1515/model/iML1515.xml). Decision D7:
+# every iML1515 load now uses BiGG (percfba.network_stats.load_graph); both sources give the
+# same structure statistics (5,252 nodes). The old `load_iml` / `IML_URL` were removed.
 
 
 # cell 4: OUTCOME_CATS (index order = SAVED_1000_CAT_IDX = random_ensemble_1000.npz *_cat)

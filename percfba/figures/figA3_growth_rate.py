@@ -2,7 +2,7 @@
 
 mu = FBA growth / complete-medium growth, averaged over the replicates that grow
 (viable only); error bars are the SEM, mu_std / sqrt(n_viable) (none where n_viable < 2).
-Reads only the cached outputs of scripts/compute_mu.py; no FBA is run here.
+Reads only the cached outputs of `python -m percfba.run mu`; no FBA is run here.
 
 Rows: E. coli core, iML1515. Columns:
   (a) complexity sweep (B4 orders): mu-bar(phi) +/- SEM     data/mu_<model>[_zoomed].npz
@@ -100,8 +100,7 @@ def report(r):
 
 # ---------------------------------------------------------------- panels
 def _missing(a, sweep, m):
-    extra = {"complexity": "", "richness": " --sweep richness", "joint": " --sweep joint"}[sweep]
-    a.text(0.5, 0.5, f"not computed yet:\ncompute_mu.py {m}\n{extra.strip()}",
+    a.text(0.5, 0.5, f"not computed yet:\npercfba.run mu --model {m}\n--along {sweep}",
            transform=a.transAxes, ha="center", va="center", fontsize="small", color="0.4")
 
 

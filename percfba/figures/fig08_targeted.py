@@ -2,8 +2,8 @@
 
 Ported from notebook cell C1 (iML nb idx 37, Targeted_Perc nb idx 29; was
 archive:results/ordered_percolation_iML1515.png). C1 never saved its thresholds; they were
-recomputed once by scripts/compute_targeted_iML1515.py (seed 42, 20 replicates per
-rule) into targeted_iML1515.npz. Uniform random removal is the B4 sweep
+recomputed once by the former scripts/compute_targeted_iML1515.py, now
+`python -m percfba.run targeted --model iML1515` (seed 42, 20 replicates per rule) into targeted_iML1515.npz. Uniform random removal is the B4 sweep
 (complexity_iML1515.npz, nstar_fba, 100 replicates). No FBA is run here.
 
   (a) P_grow vs phi for uniform removal and each centrality rule (collapse region)

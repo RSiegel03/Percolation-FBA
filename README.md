@@ -75,12 +75,11 @@ git show archive:results/complexity_both.png > /tmp/complexity_both.png
 ```
 COBRA model (cobra "textbook" / BiGG iML1515)
         │
-        ├── notebooks (FBA sweeps, hours) ──────────────► data/complexity_*, richness_*, joint_*, mu_*
+        ├── python -m percfba.run <sweep> (FBA, hours) ──► data/complexity_*, richness_*, joint_*, mu_*,
+        │                                                  targeted_*, random_structure_*, model_summary_*
         ├── scripts/compute_meanfield_inputs.py (no FBA) ► data/meanfield_inputs_*
-        ├── scripts/compute_targeted_iML1515.py (FBA)  ──► data/targeted_iML1515
-        ├── scripts/compute_random_structure.py ────────► data/random_structure_iML1515
         └── data/random_ensemble_1000_lists.json ───────► scripts/extract_random_ensemble.py ► data/random_ensemble_1000
-            (rerun the sweep itself with scripts/compute_random_ensemble.py, FBA, hours)
+            (rerun the sweep itself with python -m percfba.run random-ensemble --model both, FBA, hours)
                                                                     │
                                     figures/figNN_*.py (reads .npz only, seconds to ~40 s)
                                                                     │
@@ -102,11 +101,11 @@ COBRA model (cobra "textbook" / BiGG iML1515)
 | B2d | A3 again with the fitted parameters | fig02 |
 | B3 | Essentiality: *E* (essential reactions) and *E_m* (essential exchanges) for the null | none |
 | B4 | **Complexity sweep**: 100 random reaction orders; bisection gives each replicate's threshold n*ᵢ | `complexity_<model>.npz` |
-| B5 | Conditional growth rate μ̄(φ) (iML only) | superseded by `scripts/compute_mu.py` → `mu_*.npz`, figA3 |
+| B5 | Conditional growth rate μ̄(φ) (iML only) | superseded by `python -m percfba.run mu` → `mu_*.npz`, figA3 |
 | B6/B6b | Complexity figure | fig03 |
 | B7 | **Richness sweep**: random exchange orders, bisection on f | `richness_<model>.npz` |
 | B8 | **Joint (φ, f) phase diagram**: 20 replicates on a 25 × 50 grid | `joint_<model>.npz` |
-| C1 | Centrality-targeted removal (degree, excess degree, betweenness, closeness) | thresholds never saved; see `scripts/compute_targeted_iML1515.py` |
+| C1 | Centrality-targeted removal (degree, excess degree, betweenness, closeness) | thresholds never saved; see `python -m percfba.run targeted` |
 
 `MOCS1_Project_Random_Network_Comparisons.ipynb` rewires each network with degree-preserving swaps, keeping ATPM and biomass fixed. It then checks whether the rewired network can still grow.
 
@@ -130,7 +129,7 @@ The exact P_grow on any φ grid follows from the thresholds: replicate *i* grows
 | `meanfield.py` | `pgf`, `mean_field` (fixed point S, y), `mean_field_curve`, `mean_field_f_curve`, `degree_pmfs`, Zipf fit (`fit_zipf`, `zipf_prod_pmf`), `CURRENCY`, `SYNTHETIC_SUB_PMF`, `K_PRECURSORS = {"textbook": 12, "iML1515": 61}` | numpy, scipy |
 | `sweeps.py` | `bisect_threshold`, `p_grow`, `wilson`, `logistic_fit`; the FBA sweeps `essentiality`, `complexity_sweep`, `richness_sweep`, `joint_sweep` and μ̄ sweeps `mu_sweep`, `mu_richness_sweep`, `mu_joint_sweep` | numpy; cobra for the sweeps |
 | `model.py` | COBRA model → bipartite networkx graph (reversible reactions split into `_fwd`/`_rev`), `load(model_id)` (no FBA), `set_complete_medium`, `grows_without`, `grows_with_nutrients` | networkx; cobra imported lazily |
-| `randomize.py` | Degree-preserving rewiring, graph → cobra model, flow zones, step-by-step reachability, biomass-precursor check, `load_iml` (ecModels SBML), `OUTCOME_CATS`, `classify_randomized_runs` (ensemble failure modes) | networkx, cobra (lazy) |
+| `randomize.py` | Degree-preserving rewiring, graph → cobra model, flow zones, step-by-step reachability, biomass-precursor check, `PROTECT` per model, `figure_data` (fig07 arrays), `OUTCOME_CATS`, `classify_randomized_runs` (ensemble failure modes) | networkx, cobra (lazy) |
 | `targeted.py` | `get_internal_centrality_scores`, `heavy_tail_removal_order` (notebook C1) | networkx, numpy |
 | `style.py` | Figure sizes, rcParams, the color map `C`, axis labels `LABEL`, `MODEL_LABEL`, `panel_labels`, `legend_below`, `save_fig` | matplotlib |
 | `paths.py` | `data(name)` → `data/<name>`; raises if the file is missing | none |
@@ -144,16 +143,16 @@ The code was copied from the notebooks with minimal changes. Each module's docst
 | File | Made by | Keys |
 |---|---|---|
 | `complexity_{textbook,iML1515}.npz` | notebook B4 | `phis, orders, nstar_fba, S_mf, N, E` |
-| `mu_{textbook,iML1515_zoomed}.npz` | `scripts/compute_mu.py` (complexity, B4 orders) | `phis_mu, mu, mu_bar, mu_std, n_viable, mu_full, N, n_reps`, version stamps |
-| `mu_richness_{textbook,iML1515}.npz` | `scripts/compute_mu.py --sweep richness` (B7 orders replayed from seed) | `fs, mu, mu_bar, mu_std, n_viable, P_check, P_cached, mu_full, M, ...` |
-| `mu_joint_{textbook,iML1515_zoomed}.npz` | `scripts/compute_mu.py --sweep joint` (B8 grid replayed from seed) | `f_vals, phi_vals, mu, mu_bar, mu_std, n_viable, viable_check, viable_cached, ...` |
+| `mu_{textbook,iML1515_zoomed}.npz` | `percfba.run mu` (B4 orders) | `phis_mu, mu, mu_bar, mu_std, n_viable, mu_full, N, n_reps`, version stamps |
+| `mu_richness_{textbook,iML1515}.npz` | `percfba.run mu --along richness` (B7 orders replayed from seed) | `fs, mu, mu_bar, mu_std, n_viable, P_check, P_cached, mu_full, M, ...` |
+| `mu_joint_{textbook,iML1515_zoomed}.npz` | `percfba.run mu --along joint` (B8 grid replayed from seed) | `f_vals, phi_vals, mu, mu_bar, mu_std, n_viable, viable_check, viable_cached, ...` |
 | `richness_{ec_core,iML1515}.npz` | notebook B7 | `fs, nstar_f, S_mf_f, M, E_m` |
 | `joint_{ec_core,iML1515,iML1515_zoomed}.npz` | notebook B8 | `f_vals, phi_vals, viable, mf` |
 | `meanfield_inputs_{textbook,iML1515}.npz` | `scripts/compute_meanfield_inputs.py` | degree pmfs, `f_supplied`, `k`, Zipf fit, degree-fit tables, counts, version stamps |
 | `degree_fits_{textbook,iML1515}.csv` | notebook B2b | power-law/lognormal fit tables, used to check the script above |
-| `targeted_iML1515.npz` | `scripts/compute_targeted_iML1515.py` | `metrics, nstar, N, n_reps, alpha, pareto_shape, seed`, versions |
+| `targeted_iML1515.npz` | `percfba.run targeted` | `metrics, nstar, N, n_reps, alpha, pareto_shape, seed`, versions |
 | `random_ensemble_1000.npz` | `scripts/extract_random_ensemble.py` | `seeds, categories, {iml,core}_{cat,missing_sv0,missing_paths,n_prec}` |
-| `random_structure_iML1515.npz` | `scripts/compute_random_structure.py` | node positions, edges, zone and reachability classes, biomass checks, `growth` for real and randomized |
+| `random_structure_iML1515.npz` | `percfba.run random-structure --layout` | node positions, edges, zone and reachability classes, biomass checks, `growth` for real and randomized |
 
 Naming quirk: the richness and joint files use `ec_core` for the core model, while the complexity and meanfield files use `textbook`.
 
@@ -209,19 +208,16 @@ These scripts were each run once. Their `.log` files are committed, and each scr
 | Script | FBA? | Runtime | Notes |
 |---|---|---|---|
 | `compute_meanfield_inputs.py [textbook] [iML1515]` | no | ~1 min | Degree pmfs, Zipf and power-law fits. Downloads iML1515 from BiGG. |
-| `compute_targeted_iML1515.py` | yes (Gurobi) | long | Recomputes notebook C1 with seed 42 and 20 replicates per rule, because C1 never saved its thresholds. |
-| `compute_random_structure.py [--no-biomass]` | small (2 × 67 LPs) | ~2 min | Randomize seed 0, spring-layout seed 42. Loads iML1515 from SysBioChalmers/ecModels. |
 | `extract_random_ensemble.py` | no | seconds | Turns `data/random_ensemble_1000_lists.json` (the per-seed lists from Random_Network_Comparisons cell 6) into `random_ensemble_1000.npz`. Needs only numpy. |
-| `compute_random_ensemble.py [--models] [--n-runs] [--check]` | yes | hours (iML1515) | Reruns the 1,000-seed ensemble (`classify_randomized_runs`, cell 4) for both models. Not run yet; the original solver was not recorded, so `--check` reports per-seed agreement. |
-| `compute_sweeps.py <model> {essentiality,complexity,richness,joint} [--check]` | yes | seconds to hours | Notebook cells B3/B4/B7/B8 with the notebooks' seeds, keys and file names. Not run yet. |
-| `compute_mu.py <model> [--sweep complexity,richness,joint]` | yes | minutes to hours | μ̄ (viable replicates only) along each sweep → `data/mu_*.npz` (figA3). |
+
+Every sweep (B3/B4/B5/B7/B8, C1, the random ensemble, the randomized-structure ensemble and the fig07 layout file) is one command, `python -m percfba.run <sweep> --model {textbook,iML1515}`; `--help` lists the sweeps, files and options, and the module docstring gives the defaults and seeds. The old `compute_{sweeps,mu,targeted_iML1515,random_ensemble,random_structure}.py` were folded into it; their `.log` files record how the current `data/` files were made.
 
 Run them in a fresh process of the solver environment so that no other Python packages leak in, for example:
 
 ```bash
 env -i HOME=$HOME LANG=C.UTF-8 PATH=$HOME/anaconda3/envs/M3/bin:/usr/bin:/bin \
-    $HOME/anaconda3/envs/M3/bin/python -I -u scripts/compute_random_structure.py \
-    > scripts/compute_random_structure.log 2>&1
+    PERCFBA_DATA=data/smoke $HOME/anaconda3/envs/M3/bin/python -s -u -m percfba.run \
+    complexity --model textbook --n-reps 2 > logs/complexity_textbook.log 2>&1
 ```
 
 ### Re-running the FBA sweeps (B4, B5, B7, B8, C1, random ensemble)

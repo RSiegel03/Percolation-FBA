@@ -2,7 +2,8 @@
 
 Ported from Random_Network_Comparisons nb cell 2 (draw_*_panel; was
 archive:results/random_vs_real_structure.png). Reads only random_structure_iML1515.npz, which
-scripts/compute_random_structure.py made (fixed seeds, saved layout); no FBA here,
+`python -m percfba.run random-structure --model iML1515 --layout` makes
+(fixed seeds, saved layout; it was made by the former scripts/compute_random_structure.py); no FBA here,
 no networkx needed.
 
 Columns: real network | randomized (seed 0). Rows:

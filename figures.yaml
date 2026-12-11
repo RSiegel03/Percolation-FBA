@@ -109,15 +109,15 @@ data/meanfield_inputs_iML1515.npz: *meanfield_inputs
 
 data/random_ensemble_1000.npz:
   script: scripts/extract_random_ensemble.py   # reads data/random_ensemble_1000_lists.json (the lists from Random_Network_Comparisons nb cell 6); NO FBA
-  recompute: scripts/compute_random_ensemble.py   # reruns the sweep (FBA, hours, M3); not run
+  recompute: python -m percfba.run random-ensemble --model both   # reruns the sweep (FBA, hours, M3); not run
 data/random_structure_iML1515.npz:
-  script: scripts/compute_random_structure.py   # graph statistics + 2 x 67 LPs (biomass check); run in a fresh M3 process
+  script: python -m percfba.run random-structure --model iML1515 --layout   # graph statistics + 2 x 67 LPs (biomass check); M3. Made by the former scripts/compute_random_structure.py (ecModels source)
   log: scripts/compute_random_structure.log
   note: randomize seed 0, spring-layout seed 42 / 50 iterations; all panel numbers match the old figure
 
 figA3_growth_rate:
   script: figures/figA3_growth_rate.py
-  inputs: [data/mu_textbook.npz, data/mu_iML1515_zoomed.npz, data/mu_richness_textbook.npz, data/mu_richness_iML1515.npz, data/mu_joint_textbook.npz, data/mu_joint_iML1515_zoomed.npz]   # scripts/compute_mu.py
+  inputs: [data/mu_textbook.npz, data/mu_iML1515_zoomed.npz, data/mu_richness_textbook.npz, data/mu_richness_iML1515.npz, data/mu_joint_textbook.npz, data/mu_joint_iML1515_zoomed.npz]   # python -m percfba.run mu [--along richness|joint]
   outputs: [out/paper/figA3_growth_rate.pdf, out/paper/figA3_growth_rate.png]
   replaces: []   # new; the complexity mu-bar used to be in fig03 (d)/(h)
   used_in: {}    # not in the paper yet
