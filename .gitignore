@@ -7,6 +7,10 @@ __pycache__/
 out/*/*.pdf
 out/*/*.png
 
+# Smoke-run outputs (python -m percfba.run with PERCFBA_DATA=data/smoke) and sweep logs
+data/smoke/
+logs/
+
 # graphify knowledge graph (local index, rebuilt by .git/hooks on push/pull)
 graphify-out/
 CLAUDE.md
