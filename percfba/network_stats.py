@@ -33,6 +33,7 @@ import argparse
 import json
 import random
 from collections import Counter
+from typing import Sequence
 
 import networkx as nx
 import numpy as np
@@ -42,11 +43,14 @@ from percfba.paths import DATA_DIR
 from percfba.randomize import flow_zones, step_by_step_reachability
 
 ZONES = ("scc", "source", "sink", "isolated")
+MODEL_SOURCE = {"textbook": "cobra bundled textbook", "iML1515": "BiGG"}
 
 
-def load_graph(model_id, sbml=None):
-    """Graph of the model as loaded: `textbook` from cobra's bundled models, otherwise
-    the SBML file `sbml` if given, else BiGG (percfba.model._download_bigg)."""
+def load_graph(model_id: str, sbml: str | None = None) -> nx.DiGraph:
+    """Graph of the model with its bounds as loaded.
+
+    `textbook` comes from cobra's bundled models; any other id from the SBML file `sbml` if
+    given, else from BiGG (percfba.model._download_bigg)."""
     import cobra
 
     if sbml is not None:
@@ -59,73 +63,85 @@ def load_graph(model_id, sbml=None):
     return model_to_graph(model)
 
 
-def path_lengths(G, n_sources=None, seed=42):
-    """Mean shortest-path length and diameter of the undirected graph (reachable pairs only)."""
-    U = G.to_undirected(as_view=True)
-    nodes = list(G.nodes)
-    sources = nodes if n_sources is None or n_sources >= len(nodes) else \
-        random.Random(seed).sample(nodes, n_sources)
-    total = count = diam = 0
-    for s in sources:
-        d = np.fromiter(nx.single_source_shortest_path_length(U, s).values(), int)
-        total, count, diam = total + d.sum(), count + len(d) - 1, max(diam, int(d.max()))
-    return float(total / count), diam
+def path_lengths(graph: nx.DiGraph, n_sources: int | None = None,
+                 seed: int = 42) -> tuple[float, int]:
+    """Mean shortest-path length and diameter of the undirected graph (reachable pairs only).
+
+    Over all source nodes, or over `n_sources` of them drawn with random.Random(seed)."""
+    undirected = graph.to_undirected(as_view=True)
+    nodes = list(graph.nodes)
+    if n_sources is None or n_sources >= len(nodes):
+        sources = nodes
+    else:
+        sources = random.Random(seed).sample(nodes, n_sources)
+    total = n_pairs = diameter = 0
+    for source in sources:
+        lengths = np.fromiter(nx.single_source_shortest_path_length(undirected, source).values(), int)
+        total += lengths.sum()
+        n_pairs += len(lengths) - 1          # the source itself, at distance 0, is not a pair
+        diameter = max(diameter, int(lengths.max()))
+    return float(total / n_pairs), diameter
 
 
-def stats(G, n_sources=None, seed=42):
-    """Dict of the §4.1 / Table 2 statistics of graph G (percentages in %)."""
-    N, E = G.number_of_nodes(), G.number_of_edges()
-    mets = [n for n, d in G.nodes(data=True) if d["bipartite"] == 0]
-    rxns = [n for n, d in G.nodes(data=True) if d["bipartite"] == 1]
-    internal = [n for n in rxns if G.nodes[n]["kind"] == "internal"]
-    halves = Counter(G.nodes[n]["source"] for n in internal)   # 2 halves = reversible
-    met_deg = np.array([G.degree(n) for n in mets])
-    zones = flow_zones(G)
-    wcc = max(nx.weakly_connected_components(G), key=len)
-    mean_path, diameter = path_lengths(G, n_sources, seed)
+def stats(graph: nx.DiGraph, n_sources: int | None = None, seed: int = 42) -> dict:
+    """The §4.1 / Table 2 statistics of `graph` (definitions in the module docstring; % in %)."""
+    n_nodes, n_edges = graph.number_of_nodes(), graph.number_of_edges()
+    metabolites = [n for n, attrs in graph.nodes(data=True) if attrs["bipartite"] == 0]
+    reactions = [n for n, attrs in graph.nodes(data=True) if attrs["bipartite"] == 1]
+    internal = [n for n in reactions if graph.nodes[n]["kind"] == "internal"]
+    # directed nodes per internal reaction: 2 means reversible (R_fwd and R_rev)
+    directed_reactions = Counter(graph.nodes[n]["source"] for n in internal)
+    metabolite_degree = np.array([graph.degree(n) for n in metabolites])
+    zones = flow_zones(graph)
+    largest_wcc = max(nx.weakly_connected_components(graph), key=len)
+    mean_path_length, diameter = path_lengths(graph, n_sources, seed)
     out = dict(
-        n_nodes=N, n_metabolites=len(mets), n_reaction_nodes=len(rxns), n_edges=E,
-        n_internal_reactions=len(halves),
-        pct_reversible=100 * sum(c == 2 for c in halves.values()) / len(halves),
-        density=E / (2 * len(mets) * len(rxns)),
-        mean_degree=2 * E / N,
-        rxn_in=float(np.mean([G.in_degree(n) for n in internal])),
-        rxn_out=float(np.mean([G.out_degree(n) for n in internal])),
-        met_degree_mean=float(met_deg.mean()), met_degree_sd=float(met_deg.std()),
-        met_degree_max=int(met_deg.max()),
-        pct_wcc=100 * len(wcc) / N,
-        mean_path_length=mean_path, diameter=diameter,
+        n_nodes=n_nodes, n_metabolites=len(metabolites), n_reaction_nodes=len(reactions),
+        n_edges=n_edges, n_internal_reactions=len(directed_reactions),
+        pct_reversible=100 * sum(c == 2 for c in directed_reactions.values()) / len(directed_reactions),
+        density=n_edges / (2 * len(metabolites) * len(reactions)),
+        mean_degree=2 * n_edges / n_nodes,
+        rxn_in=float(np.mean([graph.in_degree(n) for n in internal])),
+        rxn_out=float(np.mean([graph.out_degree(n) for n in internal])),
+        met_degree_mean=float(metabolite_degree.mean()),
+        met_degree_sd=float(metabolite_degree.std()),
+        met_degree_max=int(metabolite_degree.max()),
+        pct_wcc=100 * len(largest_wcc) / n_nodes,
+        mean_path_length=mean_path_length, diameter=diameter,
         path_sources="all" if n_sources is None else f"{n_sources} (random.Random({seed}))",
     )
-    out.update({f"pct_{z}": 100 * len(zones[z]) / N for z in ZONES})
+    out.update({f"pct_{zone}": 100 * len(zones[zone]) / n_nodes for zone in ZONES})
     return out
 
 
-def structure_row(G, protect, n_sources=None, seed=42):
-    """One row of the randomized-structure ensemble (D3): the numeric `stats` of G plus
-    step-by-step reachability from the exchanges (reach_pct, stuck_mets). Graph only, no FBA."""
-    row = {k: v for k, v in stats(G, n_sources, seed).items() if not isinstance(v, str)}
-    r = step_by_step_reachability(G, protect=protect)
-    row.update(reach_pct=r["reach_pct"], stuck_mets=r["stuck_mets_count"])
+def structure_row(graph: nx.DiGraph, protect: Sequence[str], n_sources: int | None = None,
+                  seed: int = 42) -> dict:
+    """One row of the randomized-structure ensemble (D3): the numeric `stats` of `graph`
+    plus step-by-step reachability from the exchanges (reach_pct, stuck_mets). No FBA."""
+    row = {k: v for k, v in stats(graph, n_sources, seed).items() if not isinstance(v, str)}
+    reach = step_by_step_reachability(graph, protect=protect)
+    row.update(reach_pct=reach["reach_pct"], stuck_mets=reach["stuck_mets_count"])
     return row
 
 
-def main(argv=None):
-    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    p.add_argument("model", choices=["textbook", "iML1515"])
-    p.add_argument("--sbml", help="model SBML file (default: cobra bundle / BiGG download)")
-    p.add_argument("--n-sources", type=int, default=None, help="sampled path sources (default: all)")
-    p.add_argument("--seed", type=int, default=42)
-    p.add_argument("--out", help="output JSON (default: $PERCFBA_DATA or data/, network_stats_<model>.json)")
-    a = p.parse_args(argv)
-    s = stats(load_graph(a.model, a.sbml), a.n_sources, a.seed)
-    s["source"] = a.sbml and str(a.sbml) or ("cobra bundled textbook" if a.model == "textbook" else "BiGG")
-    s["networkx_version"] = nx.__version__
-    out = a.out or DATA_DIR / f"network_stats_{a.model}.json"
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("model", choices=["textbook", "iML1515"])
+    parser.add_argument("--sbml", help="model SBML file (default: cobra bundle / BiGG download)")
+    parser.add_argument("--n-sources", type=int, default=None,
+                        help="sampled path sources (default: all)")
+    parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--out", help="output JSON (default: $PERCFBA_DATA or data/, "
+                                      "network_stats_<model>.json)")
+    args = parser.parse_args(argv)
+    result = stats(load_graph(args.model, args.sbml), args.n_sources, args.seed)
+    result["source"] = str(args.sbml) if args.sbml else MODEL_SOURCE[args.model]
+    result["networkx_version"] = nx.__version__
+    out = args.out or DATA_DIR / f"network_stats_{args.model}.json"
     with open(out, "w") as f:
-        json.dump(s, f, indent=1)
-    for k, v in s.items():
-        print(f"{k:22s} {v:.4g}" if isinstance(v, float) else f"{k:22s} {v}")
+        json.dump(result, f, indent=1)
+    for key, value in result.items():
+        print(f"{key:22s} {value:.4g}" if isinstance(value, float) else f"{key:22s} {value}")
     print("wrote", out)
 
 

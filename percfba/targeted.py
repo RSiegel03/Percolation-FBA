@@ -1,91 +1,113 @@
-"""Centrality-targeted reaction removal (notebook cell C1, iML1515).
+"""Centrality-targeted reaction removal (Fig. 8).
 
-Copied verbatim from MOCS1_Project_Percolation_Sims_iML.ipynb cell 36 (centralities, removal
-order) and cell 37 (`targeted_sweep`, the loop). `python -m percfba.run targeted` writes its
-result to data/targeted_<model>.npz. Only the imports changed: `reaction_nodes` comes from
-percfba.model (the same code as the notebook's cell 6).
+Reactions are removed in an order biased toward high centrality (degree, excess degree,
+betweenness or closeness on the bipartite graph), and the FBA threshold n* is found for
+each order. It reads and writes no files; `python -m percfba.run targeted` saves the result
+to data/targeted_<model>.npz. The algorithm and its random-number calls follow notebook
+cell C1 (MOCS1_Project_Percolation_Sims_iML.ipynb), so seed 42 with 20 replicates gives the
+notebook's numbers.
 """
 from __future__ import annotations
+
+from typing import Callable, Sequence
 
 import networkx as nx
 import numpy as np
 
 from percfba.model import reaction_nodes
 
+SCORE_FLOOR = 1e-3          # added to normalized scores so zero-centrality reactions can be drawn
 
-# Centrality scores on the bipartite graph G (mapped to COBRA internal reaction IDs)
-def get_internal_centrality_scores(G, internal_ids):
-    internal_set = set(internal_ids)
-    # Only score half-reactions belonging to our `internal` list
-    rxn_halves = [
-        n for n in reaction_nodes(G)
-        if G.nodes[n]["source"] in internal_set and G.nodes[n]["ub"] > 0
-    ]
 
-    # Compute graph-level centralities once
-    bc = nx.betweenness_centrality(G, normalized=True)
-    cc_in = nx.closeness_centrality(G)
-    cc_out = nx.closeness_centrality(G.reverse(copy=False))
+def get_internal_centrality_scores(graph: nx.DiGraph,
+                                   internal: Sequence[str]) -> dict[str, dict[str, float]]:
+    """Centrality of every internal reaction under four metrics.
 
-    raw_metrics = {
-        "Degree": {n: float(G.degree(n)) for n in rxn_halves},
-        "Excess Degree": {n: max(0.0, float(G.degree(n) - 1)) for n in rxn_halves},
-        "Betweenness": {n: float(bc[n]) for n in rxn_halves},
-        "Closeness": {n: 0.5 * (cc_in[n] + cc_out[n]) for n in rxn_halves},
+    Scores are computed on the reaction nodes of `graph` whose source reaction is in
+    `internal` and that can carry flux (ub > 0). A reversible reaction has two nodes
+    (_fwd / _rev); its score is the larger of the two. Reactions without a scored node get 0.
+
+    Returns
+    -------
+    {metric: {reaction id: score}} for metrics "Degree", "Excess Degree" (degree - 1,
+    floored at 0), "Betweenness" (normalized) and "Closeness" (mean of in- and out-closeness).
+    """
+    internal_set = set(internal)
+    directed_reactions = [n for n in reaction_nodes(graph)
+                          if graph.nodes[n]["source"] in internal_set and graph.nodes[n]["ub"] > 0]
+
+    betweenness = nx.betweenness_centrality(graph, normalized=True)
+    closeness_in = nx.closeness_centrality(graph)
+    closeness_out = nx.closeness_centrality(graph.reverse(copy=False))
+    node_scores = {
+        "Degree": {n: float(graph.degree(n)) for n in directed_reactions},
+        "Excess Degree": {n: max(0.0, float(graph.degree(n) - 1)) for n in directed_reactions},
+        "Betweenness": {n: float(betweenness[n]) for n in directed_reactions},
+        "Closeness": {n: 0.5 * (closeness_in[n] + closeness_out[n]) for n in directed_reactions},
     }
 
-    # Aggregate reversible halves (_fwd / _rev) back to parent COBRA reaction ID
-    aggregated = {name: {rid: 0.0 for rid in internal_ids} for name in raw_metrics}
-    for name, node_scores in raw_metrics.items():
-        for n, val in node_scores.items():
-            parent_id = G.nodes[n]["source"]
-            # Use max across fwd/rev directions (or sum if preferred)
-            aggregated[name][parent_id] = max(aggregated[name][parent_id], val)
-
-    return aggregated
+    scores = {metric: {reaction: 0.0 for reaction in internal} for metric in node_scores}
+    for metric, by_node in node_scores.items():
+        for node, value in by_node.items():
+            reaction = graph.nodes[node]["source"]
+            scores[metric][reaction] = max(scores[metric][reaction], value)
+    return scores
 
 
-def heavy_tail_removal_order(rxn_ids, score_dict, rng, alpha=2.5, pareto_shape=2.0):
+def heavy_tail_removal_order(reaction_ids: Sequence[str], scores: dict[str, float],
+                             rng: np.random.Generator, alpha: float = 2.5,
+                             pareto_shape: float = 2.0) -> list[str]:
+    """A random permutation of `reaction_ids` in which high-score reactions tend to come first.
+
+    Weights are (score / max score + SCORE_FLOOR)^alpha times Pareto(pareto_shape) noise;
+    the order is drawn without replacement with probabilities proportional to the weights.
+    The first reactions of the list are removed first.
     """
-    Returns a full permutation of `rxn_ids` ordered for removal:
-    higher-centrality reactions are much more likely to appear FIRST (removed earliest).
+    values = np.array([scores[r] for r in reaction_ids], dtype=float)
+    if values.max() > 0:
+        values = values / values.max()
+    noise = rng.pareto(pareto_shape, size=len(reaction_ids))
+    weights = ((values + SCORE_FLOOR) ** alpha) * noise
+    order = rng.choice(len(reaction_ids), size=len(reaction_ids), replace=False,
+                       p=weights / weights.sum())
+    return [reaction_ids[i] for i in order]
+
+
+def targeted_sweep(setup, n_reps: int = 20, seed: int = 42, alpha: float = 2.5,
+                   pareto_shape: float = 2.0,
+                   log: Callable[[str], None] | None = None) -> tuple[list[str], np.ndarray]:
+    """Thresholds n* for removal orders biased toward high-centrality reactions. Runs FBA.
+
+    Parameters
+    ----------
+    setup : percfba.model.ModelSetup on the complete medium.
+    n_reps : removal orders per metric.
+    seed : seed of the one numpy Generator shared by all metrics; orders are drawn metric by
+        metric, replicate by replicate, as in notebook C1.
+    alpha, pareto_shape : see heavy_tail_removal_order.
+
+    Returns
+    -------
+    (metrics, threshold_index) with threshold_index of shape (len(metrics), n_reps): the
+    number of kept reactions at which the model first grows. phi* = threshold_index / N.
     """
-    vals = np.array([score_dict[r] for r in rxn_ids], dtype=float)
-    if vals.max() > 0:
-        vals = vals / vals.max()
-    eps = 1e-3
-    # In NumPy, the generator method is pareto() instead of paretovariate()
-    pareto_noise = rng.pareto(pareto_shape, size=len(rxn_ids))
-    weights = ((vals + eps) ** alpha) * pareto_noise
-    probs = weights / weights.sum()
-
-    # Sampling all N items without replacement produces a weighted removal order
-    perm_idx = rng.choice(len(rxn_ids), size=len(rxn_ids), replace=False, p=probs)
-    return [rxn_ids[i] for i in perm_idx]
-
-
-# cell 37: the sweep loop (no plot). One rng for all metrics, created after the centralities,
-# drawn in the cell's order (metric, then replicate), so seed 42 / 20 reps reproduce C1.
-def targeted_sweep(ns, n_reps=20, seed=42, alpha=2.5, pareto_shape=2.0, log=None):
-    """Thresholds n* for removal orders biased toward high-centrality reactions.
-
-    `ns` is the percfba.model.load() namespace (complete medium). Returns (metrics, nstar),
-    nstar of shape (len(metrics), n_reps); phi* = nstar / len(ns.internal). Runs FBA."""
     from .model import grows_without, model_to_graph
     from .progress import Progress
     from .sweeps import bisect_threshold
 
-    model, internal = ns.model, ns.internal
-    N = len(internal)
+    model, internal = setup.model, setup.internal
+    n_internal = len(internal)
     scores = get_internal_centrality_scores(model_to_graph(model), internal)
     metrics = list(scores)
     rng = np.random.default_rng(seed)
-    nstar = np.zeros((len(metrics), n_reps), dtype=int)
-    prog = Progress(len(metrics) * n_reps, "targeted", log)
-    for i, name in enumerate(metrics):
+    threshold_index = np.zeros((len(metrics), n_reps), dtype=int)
+    progress = Progress(len(metrics) * n_reps, "targeted", log)
+    for i, metric in enumerate(metrics):
         for rep in range(n_reps):
-            order = heavy_tail_removal_order(internal, scores[name], rng,
+            order = heavy_tail_removal_order(internal, scores[metric], rng,
                                              alpha=alpha, pareto_shape=pareto_shape)
-            nstar[i, rep] = bisect_threshold(lambda n: grows_without(model, order[: N - n]), N)
-            prog.step(note=f"{name} rep {rep + 1}: phi* = {nstar[i, rep] / N:.4f}")
-    return metrics, nstar
+            threshold_index[i, rep] = bisect_threshold(
+                lambda n_kept: grows_without(model, order[: n_internal - n_kept]), n_internal)
+            progress.step(note=f"{metric} rep {rep + 1}: "
+                               f"phi* = {threshold_index[i, rep] / n_internal:.4f}")
+    return metrics, threshold_index

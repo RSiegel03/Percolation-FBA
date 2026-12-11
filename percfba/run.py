@@ -84,7 +84,6 @@ LAYOUT_SEED, LAYOUT_ITERATIONS = 42, 50
 FULL_GRID = (0.0, 1.0)
 # Short model names used as key prefixes in random_ensemble_<n>.npz.
 ENSEMBLE_PREFIX = {"textbook": "core", "iML1515": "iml"}
-MODEL_SOURCE = {"textbook": "cobra bundled textbook", "iML1515": "BiGG"}
 
 # Which sweeps accept each option (checked after parsing, so a stray option fails loudly).
 GRID_OPTIONS = ("phi_min", "phi_max", "n_phi", "f_min", "f_max", "n_f")
@@ -723,7 +722,7 @@ def run_random_ensemble(settings: Settings) -> tuple[dict, str]:
 def run_random_structure(settings: Settings) -> dict:
     """D3: graph statistics of the real network and of every randomized network (no FBA)."""
     from percfba import randomize
-    from percfba.network_stats import load_graph, structure_row
+    from percfba.network_stats import MODEL_SOURCE, load_graph, structure_row
 
     model_id = settings.model
     graph, protect = load_graph(model_id), randomize.PROTECT[model_id]
@@ -757,7 +756,7 @@ def run_random_layout(settings: Settings) -> tuple[dict, str]:
     Returns (result, solver module name)."""
     import cobra
     from percfba import randomize
-    from percfba.network_stats import load_graph
+    from percfba.network_stats import MODEL_SOURCE, load_graph
 
     model_id = settings.model
     real, protect = load_graph(model_id), randomize.PROTECT[model_id]
