@@ -143,8 +143,9 @@ def run_complexity(ns, ess, d, n_reps, seed):
     phi_star_fba = nstar_fba / N
     S_mf, phi_c_mf = mf.mean_field_curve(phis, d["f_supplied"], d["emp_sub_pmf"], d["emp_prod_pmf"])
     log(f"FBA phi* mean {phi_star_fba.mean():.3f}  width {phi_star_fba.std():.3f}")
-    log(f"mean-field phi_c {phi_c_mf:.3f}")
-    log(f"theory gap Delta = phi_c(FBA) - phi_c(theory) = {phi_star_fba.mean() - phi_c_mf:.3f}")
+    log(f"mean-field phi_c {phi_c_mf}")
+    if phi_c_mf is not None:
+        log(f"theory gap Delta = phi_c(FBA) - phi_c(theory) = {phi_star_fba.mean() - phi_c_mf:.3f}")
     try:
         log(f"logistic fit FBA (phi_c, scale): {logistic_fit(phis, P_fba)}")
     except RuntimeError as e:
@@ -161,9 +162,9 @@ def run_richness(ns, ess, d, n_reps, seed):
     nstar_f = richness_sweep(ns, n_reps=n_reps, seed=seed, log=log)
     # mean-field at phi = 1, with supplied fraction f * f_supplied
     S_mf_f, _ = mf.mean_field_f_curve(fs * d["f_supplied"], 1.0, d["emp_sub_pmf"], d["emp_prod_pmf"])
-    f_c_mf = fs[np.argmax(np.diff(S_mf_f)) + 1]
+    f_c_mf = mf.f_c(fs, S_mf_f)
     log(f"FBA f* mean {(nstar_f / M).mean():.3f} width {(nstar_f / M).std():.3f}; "
-        f"mean-field f_c {f_c_mf:.3f}")
+        f"mean-field f_c {f_c_mf}")
     return dict(fs=fs, nstar_f=nstar_f, S_mf_f=S_mf_f, M=M, E_m=ess["E_m"])
 
 

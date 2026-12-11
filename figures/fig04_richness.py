@@ -17,7 +17,7 @@ import matplotlib.pyplot as plt
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from percfba import style, paths  # noqa: E402
-from percfba.meanfield import K_PRECURSORS  # noqa: E402
+from percfba.meanfield import K_PRECURSORS, f_c  # noqa: E402
 from percfba.sweeps import wilson, p_grow  # noqa: E402
 
 MODELS = ["textbook", "iML1515"]
@@ -39,14 +39,16 @@ def load(m):
     return dict(m=m, M=M, E_m=E_m, k=k, n_reps=len(nstar), f_star=nstar / M,
                 fs=fs, P=P, ci=wilson(P, len(nstar)),
                 S=np.interp(fs, d["fs"], S),
-                f_c_mf=d["fs"][np.argmax(np.diff(S)) + 1])
+                f_c_mf=f_c(d["fs"], S))
 
 
 def summary(r):
     return (f"{r['m']}: {r['n_reps']} reps, M = {r['M']} nutrients, E_m = {r['E_m']}, "
             f"k = {r['k']}; f* = {r['f_star'].mean():.3f} +/- {r['f_star'].std(ddof=1):.3f} (SD); "
             f"null mean E_m/(E_m+1) = {r['E_m'] / (r['E_m'] + 1):.3f}; "
-            f"mean-field f_c = {r['f_c_mf']:.3f}")
+            "mean-field f_c (steepest S) = "
+            + ("none" if r["f_c_mf"] is None else f"{r['f_c_mf']:.3f}")
+            + f"; S(f) range {r['S'].min():.3f}-{r['S'].max():.3f}")
 
 
 # ---------------------------------------------------------------- panel

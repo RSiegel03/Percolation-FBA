@@ -58,19 +58,44 @@ def convergence_depth(xs, frac=0.01):
     return int(np.argmax(gap <= frac * max(gap[0], 1e-300)))
 
 
+def steepest_point(xs, S):
+    """Threshold of S(x) on a sweep grid: the steepest point of S.
+
+    Returns xs[i + 1] for the interval i with the largest discrete slope
+    dS/dx = diff(S) / diff(xs) (the right end of the step, as in notebook B4), or None
+    when that slope has no interior peak (the steepest interval is the first or last
+    one, so S has no jump inside the sweep range).
+    """
+    xs, S = np.asarray(xs, float), np.asarray(S, float)
+    slope = np.diff(S) / np.diff(xs)
+    i = int(np.argmax(slope))
+    if i == 0 or i == len(slope) - 1:
+        return None
+    return float(xs[i + 1])
+
+
+def phi_c(phis, S):
+    """Mean-field complexity threshold phi_c: steepest point of S(phi), or None."""
+    return steepest_point(phis, S)
+
+
+def f_c(fs, S):
+    """Mean-field richness threshold f_c: steepest point of S(f), or None."""
+    return steepest_point(fs, S)
+
+
 def mean_field_curve(phis, f, sub_pmf, prod_pmf):
-    """S(phi) on a grid at fixed f, plus the threshold phi_c (largest jump in S)."""
+    """S(phi) on a grid at fixed f, plus the threshold phi_c(phis, S) (None if no interior peak)."""
     G_R, G_M = pgf(sub_pmf), pgf(prod_pmf)
     S = np.array([mean_field(p, f, G_R, G_M)[0] for p in phis])
-    phi_c = phis[np.argmax(np.diff(S)) + 1]
-    return S, phi_c
+    return S, phi_c(phis, S)
 
 
 def mean_field_f_curve(fs, phi, sub_pmf, prod_pmf):
-    """S(f) on a grid at fixed phi, plus the threshold f_c (largest jump in S)."""
+    """S(f) on a grid at fixed phi, plus the threshold f_c(fs, S) (None if no interior peak)."""
     G_R, G_M = pgf(sub_pmf), pgf(prod_pmf)
     S = np.array([mean_field(phi, f, G_R, G_M)[0] for f in fs])
-    return S, fs[np.argmax(np.diff(S)) + 1]
+    return S, f_c(fs, S)
 
 
 def mean_field_grid(phi_vals, f_vals, f_supplied, sub_pmf, prod_pmf, k):

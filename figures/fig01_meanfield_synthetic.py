@@ -65,11 +65,11 @@ def load():
 
 def summary(r):
     lines = [f"substrate pmf {SYNTHETIC_SUB_PMF.tolist()}, Zipf n = {N_ZIPF}, k = {K_TARGETS}",
-             "  alpha     f   mean K   S(phi=1)   S^k(phi=1)   phi_c (largest step in S)"]
+             "  alpha     f   mean K   S(phi=1)   S^k(phi=1)   phi_c (steepest S)"]
     for (alpha, f), (S, phi_c) in r["curves"].items():
         mK = np.dot(np.arange(N_ZIPF + 1), prod_pmf(alpha))
         lines.append(f"  {alpha:5.1f}  {f:4.2f}  {mK:7.2f}   {S[-1]:8.3f}   {S[-1] ** K_TARGETS:10.3g}"
-                     f"   {phi_c:.3f}")
+                     f"   {'none' if phi_c is None else f'{phi_c:.3f}'}")
     return "\n".join(lines)
 
 

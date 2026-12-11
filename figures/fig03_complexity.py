@@ -6,8 +6,10 @@ cached B4 outputs; no FBA is run here.
 Rows: E. coli core, iML1515. Columns:
   (a) P_grow with 95% Wilson band, null phi^E, mean-field S^k
   (b) per-replicate thresholds phi*_i vs the Beta(E, 1) null density
-  (c) susceptibilities: mean-field chi_mf = S^k (1 - S^k) and FBA chi = P (1 - P), i.e. the
-      variance of a 0/1 growth outcome with success probability S^k or P_grow
+  (c) susceptibilities of the FBA and null outcomes, chi = P (1 - P), i.e. the variance of a
+      0/1 growth outcome with success probability P_grow or phi^E. No susceptibility is
+      computed from the mean-field S or S^k; the mean-field threshold is meanfield.phi_c
+      (steepest point of S on the cached sweep grid).
   (d) R = P_grow / phi^E
 The conditional growth rate mu-bar is in figA3_growth_rate.py.
 """
@@ -22,7 +24,7 @@ from scipy import stats
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from percfba import style, paths  # noqa: E402
-from percfba.meanfield import K_PRECURSORS  # noqa: E402
+from percfba.meanfield import K_PRECURSORS, phi_c  # noqa: E402
 from percfba.sweeps import wilson, p_grow  # noqa: E402
 
 MODELS = ["textbook", "iML1515"]
@@ -44,7 +46,8 @@ def load(m):
     P = p_grow(nstar, N, phis)
     r = dict(m=m, N=N, E=E, k=k, n_reps=len(nstar), phi_star=nstar / N, xlim=(x0, x1),
              phis=phis, P=P, ci=wilson(P, len(nstar)),
-             S=np.interp(phis, d["phis"], d["S_mf"]))
+             S=np.interp(phis, d["phis"], d["S_mf"]),
+             phi_c_mf=phi_c(d["phis"], d["S_mf"]))
     # null: phi* is the position of the last essential reaction in a random order -> Beta(E, 1)
     r["null_mean"] = E / (E + 1)
     r["null_sd"] = np.sqrt(E / ((E + 1) ** 2 * (E + 2)))
@@ -56,7 +59,14 @@ def summary(r):
     return (f"{r['m']}: {r['n_reps']} reps, \n\tphi* = {r['phi_star'].mean():.4f} +/- "
             f"{r['phi_star'].std(ddof=1):.4f} (SD) \n\tnull Beta(E={r['E']},1) = "
             f"{r['null_mean']:.4f} +/- {r['null_sd']:.4f}; KS p = {r['ks_p']:.3g}\n\t"
-            "chi peak: \n\t\tFBA phi = {:.4f}, \n\t\tmean-field phi = {:.4f}, \n\t\tnull phi = {:.4f}".format(*_chi(r)[-3:]))
+            "chi peak: \n\t\tFBA phi = {:.4f}, \n\t\tnull phi = {:.4f}".format(*_chi(r)[-2:])
+            + "\n\tmean-field phi_c (steepest S) = " + _fmt(r["phi_c_mf"])
+            + "; Delta = phi* - phi_c = "
+            + _fmt(None if r["phi_c_mf"] is None else r["phi_star"].mean() - r["phi_c_mf"]))
+
+
+def _fmt(x):
+    return "none" if x is None else f"{x:.3f}"
 
 
 # ---------------------------------------------------------------- panels
@@ -100,16 +110,14 @@ def panel_thresholds(a, r, legend=True):
 
 
 def _chi(r):
-    """Peak position of the FBA and mean-field susceptibilities on the panel grid."""
-    Sk = r["S"]
-    phi_c_mf = r["phis"][np.argmax(np.gradient(Sk))]  # max slope of S
+    """FBA and null susceptibilities and their peak positions on the panel grid."""
     phi_e = r["phis"] ** r["E"]
     chi_fba, chi_null = r["P"] * (1 - r["P"]), phi_e * (1 - phi_e)
-    return chi_fba, chi_null, r["phis"][chi_fba.argmax()], phi_c_mf, r["phis"][chi_null.argmax()]
+    return chi_fba, chi_null, r["phis"][chi_fba.argmax()], r["phis"][chi_null.argmax()]
 
 
 def panel_order_param(a, r, legend=True):
-    chi_fba, chi_null, _, _, _ = _chi(r)
+    chi_fba, chi_null, _, _ = _chi(r)
     a.plot(r["phis"], chi_null, **style.C["null"],    label=r"null: $\phi^E(1-\phi^E)$")
     a.plot(r["phis"], chi_fba, color=style.C["fba"],  label=r"FBA: $P(1-P)$")
     a.set(xlim=r["xlim"], ylim=(-0.005, 0.265), xlabel=style.LABEL["phi"],
