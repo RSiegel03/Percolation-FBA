@@ -1,142 +1,184 @@
 """Fig. 8 (fig:targeted): centrality-targeted vs uniform random reaction removal, iML1515.
 
-Ported from notebook cell C1 (iML nb idx 37, Targeted_Perc nb idx 29; was
-archive:results/ordered_percolation_iML1515.png). C1 never saved its thresholds; they were
-recomputed once by the former scripts/compute_targeted_iML1515.py, now
-`python -m percfba.run targeted --model iML1515` (seed 42, 20 replicates per rule) into targeted_iML1515.npz. Uniform random removal is the B4 sweep
-(complexity_iML1515.npz, nstar_fba, 100 replicates). No FBA is run here.
+Reads data/targeted_iML1515.npz (`python -m percfba.run targeted --model iML1515`) and,
+for uniform random removal, the complexity sweep data/complexity_iML1515.npz. No FBA is
+run here. Writes out/paper/fig08_targeted.{pdf,png} through main().
 
   (a) P_grow vs phi for uniform removal and each centrality rule (collapse region)
   (b) per-replicate thresholds phi*_i by removal rule (strip plot, mean +/- SD bar)
 """
 from __future__ import annotations
 
+from dataclasses import dataclass
+from pathlib import Path
 
 import numpy as np
 import matplotlib.pyplot as plt
+from matplotlib.axes import Axes
+from matplotlib.figure import Figure
 from scipy import stats
 
-from percfba import style, paths  # noqa: E402
-from percfba.sweeps import wilson, p_grow  # noqa: E402
+from percfba import style, paths
+from percfba.sweeps import wilson, p_grow
 
-XLIM = (0.90, 1.0)  # C1 zoom: collapse region
-# metric name in the npz -> (style.C["targeting"] key, label)
+XLIM = (0.90, 1.0)  # zoom on the collapse region
+# metric name in the .npz -> (style.C["targeting"] key, label)
 RULES = {"Degree": ("degree", "degree"), "Excess Degree": ("excess", "excess degree"),
          "Betweenness": ("betweenness", "betweenness"), "Closeness": ("closeness", "closeness")}
 
 
-def inputs():
+@dataclass
+class RemovalRule:
+    """Growth under one reaction-removal order (uniform random or a centrality rule).
+
+    complexity_threshold : phi*_i = n*_i / N, one per replicate.
+    p_grow, p_grow_ci : P_grow and its 95% Wilson band on TargetedResult.complexity_grid.
+    """
+    key: str
+    label: str
+    color: str
+    complexity_threshold: np.ndarray
+    p_grow: np.ndarray
+    p_grow_ci: tuple[np.ndarray, np.ndarray]
+
+
+@dataclass
+class TargetedResult:
+    """All removal rules, uniform first, on one fine complexity grid."""
+    n_internal: int
+    complexity_grid: np.ndarray
+    rules: list[RemovalRule]
+    seed: int
+
+    @property
+    def uniform(self) -> RemovalRule:
+        return self.rules[0]
+
+
+def inputs() -> list[Path]:
     return [paths.data("targeted_iML1515.npz"), paths.data("complexity_iML1515.npz")]
 
 
-def load():
-    """One entry per removal rule, uniform first: key, label, color, phi*_i, P_grow, CI."""
-    dt = np.load(paths.data("targeted_iML1515.npz"))
-    du = np.load(paths.data("complexity_iML1515.npz"))
-    N = int(dt["N"])
-    if N != int(du["N"]):
-        raise ValueError(f"targeted_iML1515.npz has N = {N} internal reactions but "
-                         f"complexity_iML1515.npz has N = {int(du['N'])}; both must come from one model")
-    phis = np.linspace(*XLIM, 1001)  # fine grid: P_grow is exact from the thresholds
-    rules = [("uniform", "uniform random", du["nstar_fba"])]
-    rules += [(*RULES[str(m)], ns) for m, ns in zip(dt["metrics"], dt["nstar"])]
-    out = []
-    for key, label, nstar in rules:
-        P = p_grow(nstar, N, phis)
-        out.append(dict(key=key, label=label, color=style.C["targeting"][key],
-                        phi_star=np.asarray(nstar) / N, P=P, ci=wilson(P, len(nstar))))
-    return dict(N=N, phis=phis, rules=out, seed=int(dt["seed"]))
+def load() -> TargetedResult:
+    """Thresholds and P_grow for uniform removal and each centrality rule."""
+    targeted = np.load(paths.data("targeted_iML1515.npz"))
+    uniform = np.load(paths.data("complexity_iML1515.npz"))
+    n_internal = int(targeted["N"])
+    if n_internal != int(uniform["N"]):
+        raise ValueError(f"targeted_iML1515.npz has N = {n_internal} internal reactions but "
+                         f"complexity_iML1515.npz has N = {int(uniform['N'])}; "
+                         "both must come from one model")
+    complexity_grid = np.linspace(*XLIM, 1001)  # P_grow is exact there (from the thresholds)
+    specs = [("uniform", "uniform random", uniform["nstar_fba"])]
+    specs += [(*RULES[str(metric)], threshold_index)
+              for metric, threshold_index in zip(targeted["metrics"], targeted["nstar"])]
+    rules = []
+    for key, label, threshold_index in specs:
+        p = p_grow(threshold_index, n_internal, complexity_grid)
+        rules.append(RemovalRule(key=key, label=label, color=style.C["targeting"][key],
+                                 complexity_threshold=np.asarray(threshold_index) / n_internal,
+                                 p_grow=p, p_grow_ci=wilson(p, len(threshold_index))))
+    return TargetedResult(n_internal=n_internal, complexity_grid=complexity_grid, rules=rules,
+                          seed=int(targeted["seed"]))
 
 
-def tests(r):
-    """Each targeted rule vs uniform: two-sided Mann-Whitney U on phi*_i."""
-    u = r["rules"][0]["phi_star"]
-    return {x["key"]: stats.mannwhitneyu(x["phi_star"], u, alternative="two-sided").pvalue
-            for x in r["rules"][1:]}
+def mann_whitney_p(result: TargetedResult) -> dict[str, float]:
+    """Each targeted rule vs uniform: two-sided Mann-Whitney U p-value on phi*_i."""
+    uniform = result.uniform.complexity_threshold
+    return {rule.key: stats.mannwhitneyu(rule.complexity_threshold, uniform,
+                                         alternative="two-sided").pvalue
+            for rule in result.rules[1:]}
 
 
-def report(r):
-    lines = [f"iML1515, N = {r['N']} internal reactions; phi*_i mean +/- SD (ddof=1), "
+def report(result: TargetedResult) -> str:
+    """phi*_i statistics per rule and the MWU p vs uniform (raw and Bonferroni x4)."""
+    lines = [f"iML1515, N = {result.n_internal} internal reactions; phi*_i mean +/- SD (ddof=1), "
              f"[SD ddof=0 as printed by C1]:"]
-    p = tests(r)
-    for x in r["rules"]:
-        ps = x["phi_star"]
-        s = (f"  {x['label']:15s} n={len(ps):3d}  {ps.mean():.4f} +/- {ps.std(ddof=1):.4f} "
-             f"[{ps.std():.4f}]  median {np.median(ps):.4f}")
-        if x["key"] in p:
-            s += f"  MWU vs uniform p = {p[x['key']]:.3g} (Bonferroni x4: {min(1, 4 * p[x['key']]):.3g})"
-        lines.append(s)
+    p_values = mann_whitney_p(result)
+    for rule in result.rules:
+        threshold = rule.complexity_threshold
+        line = (f"  {rule.label:15s} n={len(threshold):3d}  {threshold.mean():.4f} +/- "
+                f"{threshold.std(ddof=1):.4f} [{threshold.std():.4f}]  "
+                f"median {np.median(threshold):.4f}")
+        if rule.key in p_values:
+            p = p_values[rule.key]
+            line += f"  MWU vs uniform p = {p:.3g} (Bonferroni x4: {min(1, 4 * p):.3g})"
+        lines.append(line)
     return "\n".join(lines)
 
 
 # ---------------------------------------------------------------- panels
-def panel_pgrow(a, r, legend=True):
-    u = r["rules"][0]
-    lo, hi = u["ci"]
-    a.fill_between(r["phis"], lo, hi, color=u["color"], alpha=0.15, lw=0,
-                   label="uniform 95% CI")
-    for x in r["rules"]:
-        a.plot(r["phis"], x["P"], color=x["color"], lw=1.4 if x["key"] == "uniform" else 1.0,
-               label=x["label"])
-    a.set(xlim=XLIM, ylim=(-0.02, 1.02), xlabel=style.LABEL["phi"], ylabel=style.LABEL["pgrow"])
+def panel_pgrow(ax: Axes, result: TargetedResult, legend: bool = True) -> None:
+    """(a) P_grow per rule, with the Wilson band of uniform removal."""
+    grid = result.complexity_grid
+    low, high = result.uniform.p_grow_ci
+    ax.fill_between(grid, low, high, color=result.uniform.color, alpha=0.15, lw=0,
+                    label="uniform 95% CI")
+    for rule in result.rules:
+        ax.plot(grid, rule.p_grow, color=rule.color, lw=1.4 if rule.key == "uniform" else 1.0,
+                label=rule.label)
+    ax.set(xlim=XLIM, ylim=(-0.02, 1.02), xlabel=style.LABEL["phi"], ylabel=style.LABEL["pgrow"])
     if legend:
-        a.legend(loc="upper left")
+        ax.legend(loc="upper left")
 
 
-def panel_thresholds(a, r, seed=0):
-    """Jittered strip of phi*_i per rule with a mean +/- SD bar."""
-    rng = np.random.default_rng(seed)  # jitter only
-    for i, x in enumerate(r["rules"]):
-        ps = x["phi_star"]
-        a.scatter(i + rng.uniform(-0.18, 0.18, len(ps)), ps, s=6, color=x["color"],
-                  alpha=0.6, lw=0)
-        m, s = ps.mean(), ps.std(ddof=1)
-        a.errorbar(i + 0.32, m, yerr=s, fmt="o", ms=3, color=x["color"], capsize=1.5, lw=0.8)
-    a.set_xticks(range(len(r["rules"])), [x["label"].replace(" random", "") for x in r["rules"]],
-                 rotation=20, ha="right")
-    a.set(xlim=(-0.6, len(r["rules"]) - 0.4), ylabel=style.LABEL["phistar"])
+def panel_thresholds(ax: Axes, result: TargetedResult, seed: int = 0) -> None:
+    """(b) jittered strip of phi*_i per rule with a mean +/- SD bar."""
+    rng = np.random.default_rng(seed)  # horizontal jitter only
+    for i, rule in enumerate(result.rules):
+        threshold = rule.complexity_threshold
+        ax.scatter(i + rng.uniform(-0.18, 0.18, len(threshold)), threshold, s=6, color=rule.color,
+                   alpha=0.6, lw=0)
+        ax.errorbar(i + 0.32, threshold.mean(), yerr=threshold.std(ddof=1), fmt="o", ms=3,
+                    color=rule.color, capsize=1.5, lw=0.8)
+    ax.set_xticks(range(len(result.rules)),
+                  [rule.label.replace(" random", "") for rule in result.rules],
+                  rotation=20, ha="right")
+    ax.set(xlim=(-0.6, len(result.rules) - 0.4), ylabel=style.LABEL["phistar"])
 
 
-def plot(axes, legend=False):
-    r = load()
-    panel_pgrow(axes[0], r, legend=legend)
-    panel_thresholds(axes[1], r)
-    return r
+def plot(axes, legend: bool = False) -> TargetedResult:
+    """Draw (a) and (b) into two axes. Returns the loaded result."""
+    result = load()
+    panel_pgrow(axes[0], result, legend=legend)
+    panel_thresholds(axes[1], result)
+    return result
 
 
-def make(target="paper"):
+def make(target: str = "paper") -> Figure:
+    """The full figure, with panel letters, model header and one figure legend."""
     style.use(target)
     fig, axes = plt.subplots(1, 2, figsize=style.size("paper_full", aspect=0.38),
                              layout="constrained")
-    r = plot(axes)
-    print(report(r))
+    print(report(plot(axes)))
     style.panel_labels(axes, x=-0.14)
     axes[0].text(0.0, 1.02, "      " + style.MODEL_LABEL["iML1515"], transform=axes[0].transAxes,
                  ha="left", va="bottom")
-    h, lab = axes[0].get_legend_handles_labels()
-    fig.legend(h, lab, loc="outside lower center", ncol=len(h), frameon=False)
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="outside lower center", ncol=len(handles), frameon=False)
     return fig
 
 
-def summary():
+def summary() -> dict[str, float | int]:
     """phi*_i mean, SD (ddof = 1), median and MWU p vs uniform, per removal rule."""
-    r = load()
-    p = tests(r)
-    out = {"N": r["N"]}
-    for x in r["rules"]:
-        ps, k = x["phi_star"], x["key"]
-        out.update({f"{k}.n": len(ps), f"{k}.mean": float(ps.mean()), f"{k}.sd": float(ps.std(ddof=1)),
-                    f"{k}.median": float(np.median(ps))})
-        if k in p:
-            out[f"{k}.mwu_p"] = float(p[k])
+    result = load()
+    p_values = mann_whitney_p(result)
+    out = {"N": result.n_internal}
+    for rule in result.rules:
+        threshold, key = rule.complexity_threshold, rule.key
+        out.update({f"{key}.n": len(threshold), f"{key}.mean": float(threshold.mean()),
+                    f"{key}.sd": float(threshold.std(ddof=1)),
+                    f"{key}.median": float(np.median(threshold))})
+        if key in p_values:
+            out[f"{key}.mwu_p"] = float(p_values[key])
     return out
 
 
-def main():
+def main() -> None:
     """Render the paper figure and save it through style.save_fig."""
     fig = make("paper")
-    for p in style.save_fig(fig, "fig08_targeted", "paper", inputs=inputs()):
-        print("wrote", p)
+    for path in style.save_fig(fig, "fig08_targeted", "paper", inputs=inputs()):
+        print("wrote", path)
 
 
 if __name__ == "__main__":

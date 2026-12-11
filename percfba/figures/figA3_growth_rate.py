@@ -2,12 +2,13 @@
 
 mu = FBA growth / complete-medium growth, averaged over the replicates that grow
 (viable only); error bars are the SEM, mu_std / sqrt(n_viable) (none where n_viable < 2).
-Reads only the cached outputs of `python -m percfba.run mu`; no FBA is run here.
+Reads only the cached outputs of `python -m percfba.run mu`; no FBA is run here. Writes
+out/paper/figA3_growth_rate.{pdf,png} through main().
 
 Rows: E. coli core, iML1515. Columns:
-  (a) complexity sweep (B4 orders): mu-bar(phi) +/- SEM     data/mu_<model>[_zoomed].npz
-  (b) richness sweep (B7 orders):   mu-bar(f) +/- SEM       data/mu_richness_<model>.npz
-  (c) joint sweep (B8 grid):        mu-bar(phi, f) map      data/mu_joint_<model>[_zoomed].npz
+  (a) complexity sweep: mu-bar(phi) +/- SEM     data/mu_<model>[_zoomed].npz
+  (b) richness sweep:   mu-bar(f) +/- SEM       data/mu_richness_<model>.npz
+  (c) joint sweep:      mu-bar(phi, f) map      data/mu_joint_<model>[_zoomed].npz
 A panel whose file has not been computed yet says so, with the command that makes it.
 Panels (a) and (b) mark the FBA critical point: the mean of the per-replicate thresholds
 phi*_i = n*_i / N (data/complexity_<model>.npz) or f*_i = n*_f,i / M
@@ -15,12 +16,17 @@ phi*_i = n*_i / N (data/complexity_<model>.npz) or f*_i = n*_f,i / M
 """
 from __future__ import annotations
 
+from dataclasses import dataclass
+from pathlib import Path
 
 import numpy as np
 import matplotlib.pyplot as plt
+from matplotlib.axes import Axes
+from matplotlib.collections import QuadMesh
 from matplotlib.colors import Normalize
+from matplotlib.figure import Figure
 
-from percfba import style, paths  # noqa: E402
+from percfba import style, paths
 
 MODELS = ["textbook", "iML1515"]
 FILES = {  # (sweep, model) -> file in data/
@@ -32,20 +38,46 @@ FILES = {  # (sweep, model) -> file in data/
     ("joint", "iML1515"): "mu_joint_iML1515_zoomed.npz",
 }
 SWEEPS = ["complexity", "richness", "joint"]
-THRESH_FILES = {  # (sweep, model) -> cached FBA threshold sweep, key, normaliser key
+THRESHOLD_FILES = {  # (sweep, model) -> (FBA threshold sweep file, threshold key, size key)
     ("complexity", "textbook"): ("complexity_textbook.npz", "nstar_fba", "N"),
     ("complexity", "iML1515"): ("complexity_iML1515.npz", "nstar_fba", "N"),
     ("richness", "textbook"): ("richness_textbook.npz", "nstar_f", "M"),
     ("richness", "iML1515"): ("richness_iML1515.npz", "nstar_f", "M"),
 }
-XLIM_PHI = {"textbook": (0.0, 1.0), "iML1515": (0.95, 1.0)}   # as fig03
+XLIM_COMPLEXITY = {"textbook": (0.0, 1.0), "iML1515": (0.95, 1.0)}   # as fig03
 MU_LABEL = r"growth rate $\bar\mu$"
 MU_NORM = Normalize(0, 1)
 
 
-def inputs():
+@dataclass
+class GrowthRateSweep:
+    """mu-bar along one sweep of one model.
+
+    grid : complexity grid (complexity and joint sweeps) or richness grid (richness sweep).
+    richness_grid : the joint sweep's second axis; None for the line sweeps.
+    mean_growth_rate, growth_rate_sem, n_viable : on grid (line sweeps) or on
+        (richness_grid, grid) (joint sweep).
+    critical_points : per-replicate FBA thresholds phi*_i or f*_i; None for the joint sweep.
+    """
+    sweep: str
+    model_id: str
+    grid: np.ndarray
+    richness_grid: np.ndarray | None
+    mean_growth_rate: np.ndarray
+    growth_rate_sem: np.ndarray
+    n_viable: np.ndarray
+    n_reps: int
+    critical_points: np.ndarray | None
+
+    def first_viable(self) -> int:
+        """Index of the first grid point with a viable replicate (line sweeps)."""
+        return int(np.flatnonzero(self.n_viable > 0)[0])
+
+
+def inputs() -> list[Path]:
+    """Every data file the figure reads that exists (missing ones give a placeholder panel)."""
     out = []
-    for name in list(FILES.values()) + [t[0] for t in THRESH_FILES.values()]:
+    for name in list(FILES.values()) + [spec[0] for spec in THRESHOLD_FILES.values()]:
         try:
             out.append(paths.data(name))
         except FileNotFoundError:
@@ -53,160 +85,159 @@ def inputs():
     return out
 
 
-def load_threshold(sweep, m):
+def load_critical_points(sweep: str, model_id: str) -> np.ndarray:
     """Per-replicate FBA critical points phi*_i or f*_i (fraction kept / supplied)."""
-    name, key, norm = THRESH_FILES[(sweep, m)]
-    d = np.load(paths.data(name))
-    return d[key] / int(d[norm])
+    name, threshold_key, size_key = THRESHOLD_FILES[(sweep, model_id)]
+    data = np.load(paths.data(name))
+    return data[threshold_key] / int(data[size_key])
 
 
-def _sem(mu_std, n_viable):
+def _sem(growth_rate_sd: np.ndarray, n_viable: np.ndarray) -> np.ndarray:
     with np.errstate(divide="ignore", invalid="ignore"):
-        return mu_std / np.sqrt(n_viable)
+        return growth_rate_sd / np.sqrt(n_viable)
 
 
-def load(sweep, m):
-    """dict with x (and y for joint), mu_bar, sem, n_viable, n_reps; None if not computed."""
+def load(sweep: str, model_id: str) -> GrowthRateSweep | None:
+    """One sweep ("complexity", "richness" or "joint"); None if its file is not computed."""
     try:
-        d = np.load(paths.data(FILES[(sweep, m)]))
+        data = np.load(paths.data(FILES[(sweep, model_id)]))
     except FileNotFoundError:
         return None
-    r = dict(sweep=sweep, m=m, mu_bar=d["mu_bar"], n_viable=d["n_viable"],
-             sem=_sem(d["mu_std"], d["n_viable"]), n_reps=int(d["n_reps"]))
-    if sweep == "complexity":
-        r["x"] = d["phis_mu"]
-    elif sweep == "richness":
-        r["x"] = d["fs"]
-    if sweep != "joint":
-        r["x_c"] = load_threshold(sweep, m)
-    else:
-        r["x"], r["y"] = d["phi_vals"], d["f_vals"]
-    return r
+    grid_key = {"complexity": "phis_mu", "richness": "fs", "joint": "phi_vals"}[sweep]
+    joint = sweep == "joint"
+    return GrowthRateSweep(
+        sweep=sweep, model_id=model_id, grid=data[grid_key],
+        richness_grid=data["f_vals"] if joint else None,
+        mean_growth_rate=data["mu_bar"], growth_rate_sem=_sem(data["mu_std"], data["n_viable"]),
+        n_viable=data["n_viable"], n_reps=int(data["n_reps"]),
+        critical_points=None if joint else load_critical_points(sweep, model_id))
 
 
-def report(r):
-    if r["sweep"] == "joint":
-        return (f"{r['m']} joint: {r['n_reps']} reps, grid {len(r['y'])} f x {len(r['x'])} phi; "
-                f"mu-bar in [{np.nanmin(r['mu_bar']):.3f}, {np.nanmax(r['mu_bar']):.3f}], "
-                f"{(r['n_viable'] > 0).mean():.0%} of cells have a viable replicate")
-    v = r["n_viable"] > 0
-    x0 = r["x"][v][0] if v.any() else np.nan
-    xc = r["x_c"]
-    return (f"{r['m']} {r['sweep']}: {r['n_reps']} reps; FBA critical point = "
-            f"{xc.mean():.4f} +/- {xc.std(ddof=1):.4f} (SD, {len(xc)} reps); first viable x = {x0:.4f} "
-            f"(mu-bar {r['mu_bar'][v][0]:.3f}, n_viable {r['n_viable'][v][0]}); "
-            f"max SEM {np.nanmax(r['sem']):.3f}")
+def report(result: GrowthRateSweep) -> str:
+    """Joint: mu-bar range and viable cells. Line sweeps: critical point and first viable x."""
+    if result.sweep == "joint":
+        return (f"{result.model_id} joint: {result.n_reps} reps, grid {len(result.richness_grid)} f x "
+                f"{len(result.grid)} phi; mu-bar in [{np.nanmin(result.mean_growth_rate):.3f}, "
+                f"{np.nanmax(result.mean_growth_rate):.3f}], "
+                f"{(result.n_viable > 0).mean():.0%} of cells have a viable replicate")
+    first = result.first_viable()
+    critical = result.critical_points
+    return (f"{result.model_id} {result.sweep}: {result.n_reps} reps; FBA critical point = "
+            f"{critical.mean():.4f} +/- {critical.std(ddof=1):.4f} (SD, {len(critical)} reps); "
+            f"first viable x = {result.grid[first]:.4f} "
+            f"(mu-bar {result.mean_growth_rate[first]:.3f}, n_viable {result.n_viable[first]}); "
+            f"max SEM {np.nanmax(result.growth_rate_sem):.3f}")
 
 
 # ---------------------------------------------------------------- panels
-def _missing(a, sweep, m):
-    a.text(0.5, 0.5, f"not computed yet:\npercfba.run mu --model {m}\n--along {sweep}",
-           transform=a.transAxes, ha="center", va="center", fontsize="small", color="0.4")
+def _missing(ax: Axes, sweep: str, model_id: str) -> None:
+    ax.text(0.5, 0.5, f"not computed yet:\npercfba.run mu --model {model_id}\n--along {sweep}",
+            transform=ax.transAxes, ha="center", va="center", fontsize="small", color="0.4")
 
 
-def panel_line(a, r, sweep, m, legend=True):
-    """mu-bar +/- SEM against phi (complexity) or f (richness)."""
-    xlabel, xlim = ((style.LABEL["phi"], XLIM_PHI[m]) if sweep == "complexity"
+def panel_line(ax: Axes, result: GrowthRateSweep | None, sweep: str, model_id: str,
+               legend: bool = True) -> None:
+    """(a, b) mu-bar +/- SEM against phi (complexity) or f (richness), FBA critical point."""
+    xlabel, xlim = ((style.LABEL["phi"], XLIM_COMPLEXITY[model_id]) if sweep == "complexity"
                     else (style.LABEL["f"], (0, 1)))
-    a.set(xlim=xlim, ylim=(-0.02, 1.08), xlabel=xlabel)
-    a.axhline(1, color="k", lw=.6)
-    if r is None:
-        _missing(a, sweep, m)
+    ax.set(xlim=xlim, ylim=(-0.02, 1.08), xlabel=xlabel)
+    ax.axhline(1, color="k", lw=.6)
+    if result is None:
+        _missing(ax, sweep, model_id)
         return
-    # replace nan with 0 for plotting, but keep the original for the summary
-    # print(r["mu_bar"])
-    mu_bar = r["mu_bar"].copy()
-    mu_bar[np.isnan(mu_bar)] = 0
+    # mu-bar is NaN where no replicate grows; draw those points as 0 growth
+    mean_growth_rate = np.nan_to_num(result.mean_growth_rate, nan=0.0)
 
-    # FBA critical point: mean of the per-replicate thresholds (as fig03/fig04), +/- SD band
-    xc = r["x_c"]
-    sym = r"\phi^*" if sweep == "complexity" else r"f^*"
-    a.axvspan(xc.mean() - xc.std(ddof=1), xc.mean() + xc.std(ddof=1), color=style.C["fba"],
-              alpha=0.12, lw=0)
-    a.axvline(xc.mean(), color=style.C["fba"], lw=1, ls="--",
-              label=rf"FBA $\langle {sym} \rangle \pm$ SD")
+    critical = result.critical_points
+    symbol = r"\phi^*" if sweep == "complexity" else r"f^*"
+    ax.axvspan(critical.mean() - critical.std(ddof=1), critical.mean() + critical.std(ddof=1),
+               color=style.C["fba"], alpha=0.12, lw=0)
+    ax.axvline(critical.mean(), color=style.C["fba"], lw=1, ls="--",
+               label=rf"FBA $\langle {symbol} \rangle \pm$ SD")
 
-    a.fill_between(r["x"], mu_bar - r["sem"], mu_bar + r["sem"], color=style.C["mu"], lw=1,
-                   alpha=0.2)
-    a.plot(r["x"], mu_bar, color=style.C["mu"], lw=1, label=r"$\bar\mu \pm$ SEM (viable only)")
+    ax.fill_between(result.grid, mean_growth_rate - result.growth_rate_sem,
+                    mean_growth_rate + result.growth_rate_sem, color=style.C["mu"], lw=1, alpha=0.2)
+    ax.plot(result.grid, mean_growth_rate, color=style.C["mu"], lw=1,
+            label=r"$\bar\mu \pm$ SEM (viable only)")
     if legend:
-        a.legend(loc="lower right")
+        ax.legend(loc="lower right")
 
 
-def panel_map(a, r, m):
-    """mu-bar on the joint (phi, f) grid; white = no viable replicate."""
-    a.set(xlabel=style.LABEL["phi"], ylabel=style.LABEL["f"])
-    if r is None:
-        _missing(a, "joint", m)
+def panel_map(ax: Axes, result: GrowthRateSweep | None, model_id: str) -> QuadMesh | None:
+    """(c) mu-bar on the joint (phi, f) grid; cells with no viable replicate count as 0."""
+    ax.set(xlabel=style.LABEL["phi"], ylabel=style.LABEL["f"])
+    if result is None:
+        _missing(ax, "joint", model_id)
         return None
-    mu_bar = r["mu_bar"].copy()
-    mu_bar[r["n_viable"] == 0] = 0 # no viable replicate = 0 growth
-    return a.pcolormesh(r["x"], r["y"], mu_bar, shading="nearest", cmap=style.SEQ_CMAP,
-                        norm=MU_NORM, rasterized=True)
+    mean_growth_rate = result.mean_growth_rate.copy()
+    mean_growth_rate[result.n_viable == 0] = 0
+    return ax.pcolormesh(result.grid, result.richness_grid, mean_growth_rate, shading="nearest",
+                         cmap=style.SEQ_CMAP, norm=MU_NORM, rasterized=True)
 
 
-def plot(axes, legend=False):
-    rs = []
-    for row, m in enumerate(MODELS):
+def plot(axes, legend: bool = False) -> list[GrowthRateSweep | None]:
+    """Rows = models, columns = SWEEPS. Returns the loaded sweeps (None = not computed)."""
+    results = []
+    for row, model_id in enumerate(MODELS):
         for col, sweep in enumerate(SWEEPS):
-            r = load(sweep, m)
-            rs.append(r)
+            result = load(sweep, model_id)
+            results.append(result)
             if sweep == "joint":
-                panel_map(axes[row, col], r, m)
+                panel_map(axes[row, col], result, model_id)
             else:
-                panel_line(axes[row, col], r, sweep, m, legend=legend)
+                panel_line(axes[row, col], result, sweep, model_id, legend=legend)
         axes[row, 0].set_ylabel(MU_LABEL)
         axes[row, 1].set_ylabel(MU_LABEL)
-    return rs
+    return results
 
 
-def make(target="paper"):
+def make(target: str = "paper") -> Figure:
+    """The full figure, with row headers, legends under the line columns and one colorbar."""
     style.use(target)
     fig, axes = plt.subplots(2, 3, figsize=style.size("paper_full", aspect=0.62),
                              layout="constrained")
-    rs = plot(axes)
-    for r in rs:
-        if r is not None:
-            print(report(r))
+    for result in plot(axes):
+        if result is not None:
+            print(report(result))
     style.panel_labels(axes.flat, x=-0.22)
-    # model name as a row header next to the first panel letter
-    for row, m in enumerate(MODELS):
-        axes[row, 0].text(-0.02, 1.02, style.MODEL_LABEL[m], transform=axes[row, 0].transAxes,
-                          ha="left", va="bottom")
+    for row, model_id in enumerate(MODELS):
+        axes[row, 0].text(-0.02, 1.02, style.MODEL_LABEL[model_id],
+                          transform=axes[row, 0].transAxes, ha="left", va="bottom")
     for col in range(2):   # one legend under each line-plot column
         if axes[-1, col].get_legend_handles_labels()[0]:
             style.legend_below(axes[-1, col])
-    sm = plt.cm.ScalarMappable(norm=MU_NORM, cmap=style.SEQ_CMAP)
-    cb = fig.colorbar(sm, ax=axes[:, 2], shrink=0.9, aspect=30)
-    cb.set_label(MU_LABEL + " (viable only)")
+    mappable = plt.cm.ScalarMappable(norm=MU_NORM, cmap=style.SEQ_CMAP)
+    colorbar = fig.colorbar(mappable, ax=axes[:, 2], shrink=0.9, aspect=30)
+    colorbar.set_label(MU_LABEL + " (viable only)")
     return fig
 
 
-def summary():
+def summary() -> dict[str, float]:
     """First viable x and mu-bar there (complexity, richness); mu-bar range (joint), per model."""
     out = {}
-    for m in MODELS:
-        s = style.MODEL_SLUG[m]
+    for model_id in MODELS:
+        slug = style.MODEL_SLUG[model_id]
         for sweep in SWEEPS:
-            r = load(sweep, m)
-            if r is None:
+            result = load(sweep, model_id)
+            if result is None:
                 continue
-            k = f"{s}.{sweep}"
+            key = f"{slug}.{sweep}"
             if sweep == "joint":
-                out.update({f"{k}.mu_min": float(np.nanmin(r["mu_bar"])),
-                            f"{k}.pct_cells_viable": float(100 * (r["n_viable"] > 0).mean())})
+                out.update({
+                    f"{key}.mu_min": float(np.nanmin(result.mean_growth_rate)),
+                    f"{key}.pct_cells_viable": float(100 * (result.n_viable > 0).mean())})
             else:
-                v = r["n_viable"] > 0
-                out.update({f"{k}.first_viable_x": float(r["x"][v][0]),
-                            f"{k}.mu_first_viable": float(r["mu_bar"][v][0])})
+                first = result.first_viable()
+                out.update({f"{key}.first_viable_x": float(result.grid[first]),
+                            f"{key}.mu_first_viable": float(result.mean_growth_rate[first])})
     return out
 
 
-def main():
+def main() -> None:
     """Render the paper figure and save it through style.save_fig."""
     fig = make("paper")
-    for p in style.save_fig(fig, "figA3_growth_rate", "paper", inputs=inputs()):
-        print("wrote", p)
+    for path in style.save_fig(fig, "figA3_growth_rate", "paper", inputs=inputs()):
+        print("wrote", path)
 
 
 if __name__ == "__main__":

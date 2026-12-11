@@ -1,146 +1,179 @@
 """Fig. A1 (appendix): degree distributions with power-law tail fits.
 
-Ported from notebook cell B2b (iML nb cell 12, ECcore nb); was
-archive:results/degree_distributions_{textbook,iML1515}.png. Empirical CCDF P(K >= k) of
-four degree sets, plus the discrete power-law fit to the tail k >= k_min
-(k_min picked by powerlaw's minimum-KS rule), drawn from k_min and scaled by the
-tail fraction so it sits on the data (as B2b).
+Empirical CCDF P(K >= k) of four degree sets, plus the discrete power-law fit to the
+tail k >= k_min (k_min picked by powerlaw's minimum-KS rule), drawn from k_min and scaled
+by the tail fraction so it sits on the data.
 
 User decision: power-law fits only. The lognormal curves are dropped (the
 iML fits did not converge, mu ~ -993, and PL vs LN is not significant except for
 the core reaction degree); the LR numbers are printed for the caption.
 
-Reads only meanfield_inputs_<model>.npz (scripts/compute_meanfield_inputs.py).
+Reads only data/meanfield_inputs_<model>.npz (scripts/compute_meanfield_inputs.py).
+Writes out/paper/figA1_degree_distributions.{pdf,png} through main().
 
-Rows: E. coli core, iML1515. Columns (deg_0..deg_3):
+Rows: E. coli core, iML1515. Columns (data keys deg_0..deg_3):
   metabolite degree (all), metabolite degree (no currency),
   producers per metabolite (K >= 1), reaction degree
 """
 from __future__ import annotations
 
+from dataclasses import dataclass
+from pathlib import Path
 
 import numpy as np
 import matplotlib.pyplot as plt
+from matplotlib.axes import Axes
+from matplotlib.figure import Figure
 from matplotlib.lines import Line2D
 from matplotlib.ticker import NullFormatter, ScalarFormatter
 
-from percfba import style, paths  # noqa: E402
+from percfba import style, paths
 
 MODELS = ["textbook", "iML1515"]
 XLABEL = ["metabolite degree $k$", "non-currency degree $k$",
           "producers per metabolite $K$", "reaction degree $k$"]
-FIT = "C0"          # fitted distribution (no FBA in this figure)
-DATA = dict(color="black", marker="o", ls="none", ms=2.2, mew=0)
+FIT_COLOR = "C0"          # fitted distribution (no FBA in this figure)
+DATA_STYLE = dict(color="black", marker="o", ls="none", ms=2.2, mew=0)
+REACTION_DEGREE_COLUMN = 3
+FIT_KEYS = ("alpha", "alpha_se", "xmin", "k_max", "n_tail", "R_PL_vs_LN", "p_PL_vs_LN",
+            "R_PL_vs_exp", "p_PL_vs_exp")
 
 
-def inputs():
-    return [paths.data(f"meanfield_inputs_{m}.npz") for m in MODELS]
+@dataclass
+class DegreeSet:
+    """One degree distribution and its power-law tail fit.
+
+    tail_fit : the fit table row, keyed by the data's fit_cols (n, xmin, n_tail, k_max,
+        alpha, alpha_se, R_PL_vs_LN, p_PL_vs_LN, R_PL_vs_exp, p_PL_vs_exp).
+    ccdf_k, ccdf : empirical P(K >= k) at each distinct degree.
+    fit_k, fit_ccdf : the fitted CCDF for k_min <= k <= max degree, scaled by the tail fraction.
+    """
+    name: str
+    degrees: np.ndarray
+    tail_fit: dict[str, float]
+    k_min: int
+    ccdf_k: np.ndarray
+    ccdf: np.ndarray
+    fit_k: np.ndarray
+    fit_ccdf: np.ndarray
 
 
-def load(m):
-    d = np.load(paths.data(f"meanfield_inputs_{m}.npz"))
-    cols = list(d["fit_cols"])
-    tail = d["deg_fits"][:, 0, :]          # [distribution, column], mode 0 = tail (KS xmin)
-    sets = []
-    for i in range(len(d["deg_names"])):
-        data = d[f"deg_{i}"]
-        row = dict(zip(cols, tail[i]))
-        xmin, kmax = int(row["xmin"]), int(data.max())
-        pl = d[f"pl_ccdf_{i}"]
-        k_emp = np.unique(data)
-        sets.append(dict(name=str(d["deg_names"][i]), data=data, row=row, xmin=xmin,
-                         k_emp=k_emp, c_emp=np.array([(data >= x).mean() for x in k_emp]),
-                         k_fit=np.arange(xmin, kmax + 1),
-                         c_fit=(data >= xmin).mean() * pl))
-    return dict(m=m, sets=sets)
+def inputs() -> list[Path]:
+    return [paths.data(f"meanfield_inputs_{model_id}.npz") for model_id in MODELS]
 
 
-def report(r):
-    lines = [f"{r['m']}:",
+def load(model_id: str) -> list[DegreeSet]:
+    """The four degree sets of one model, in column order."""
+    data = np.load(paths.data(f"meanfield_inputs_{model_id}.npz"))
+    columns = list(data["fit_cols"])
+    tail_fits = data["deg_fits"][:, 0, :]   # [distribution, column]; fit mode 0 = tail (KS xmin)
+    degree_sets = []
+    for i in range(len(data["deg_names"])):
+        degrees = data[f"deg_{i}"]
+        tail_fit = dict(zip(columns, tail_fits[i]))
+        k_min = int(tail_fit["xmin"])
+        ccdf_k = np.unique(degrees)
+        degree_sets.append(DegreeSet(
+            name=str(data["deg_names"][i]), degrees=degrees, tail_fit=tail_fit, k_min=k_min,
+            ccdf_k=ccdf_k, ccdf=np.array([(degrees >= k).mean() for k in ccdf_k]),
+            fit_k=np.arange(k_min, int(degrees.max()) + 1),
+            fit_ccdf=(degrees >= k_min).mean() * data[f"pl_ccdf_{i}"]))
+    return degree_sets
+
+
+def report(model_id: str, degree_sets: list[DegreeSet]) -> str:
+    """Table of tail fits and likelihood-ratio tests for one model."""
+    lines = [f"{model_id}:",
              f"  {'distribution':32s} {'n':>5} {'k_min':>5} {'n_tail':>6} {'k_max':>5} "
              f"{'alpha':>6} {'+/-':>5}   {'R(PL/LN)':>8} {'p':>7}   {'R(PL/exp)':>9} {'p':>7}"]
-    for s in r["sets"]:
-        w = s["row"]
-        lines.append(f"  {s['name']:32s} {int(w['n']):5d} {int(w['xmin']):5d} {int(w['n_tail']):6d} "
-                     f"{int(w['k_max']):5d} {w['alpha']:6.2f} {w['alpha_se']:5.2f}   "
-                     f"{w['R_PL_vs_LN']:8.2f} {w['p_PL_vs_LN']:7.2g}   "
-                     f"{w['R_PL_vs_exp']:9.2f} {w['p_PL_vs_exp']:7.2g}")
+    for degree_set in degree_sets:
+        fit = degree_set.tail_fit
+        lines.append(f"  {degree_set.name:32s} {int(fit['n']):5d} {int(fit['xmin']):5d} "
+                     f"{int(fit['n_tail']):6d} {int(fit['k_max']):5d} {fit['alpha']:6.2f} "
+                     f"{fit['alpha_se']:5.2f}   "
+                     f"{fit['R_PL_vs_LN']:8.2f} {fit['p_PL_vs_LN']:7.2g}   "
+                     f"{fit['R_PL_vs_exp']:9.2f} {fit['p_PL_vs_exp']:7.2g}")
     return "\n".join(lines)
 
 
-def handles():
-    return [Line2D([], [], **DATA, label="data"),
-            Line2D([], [], color=FIT, label=r"power-law fit, $k \geq k_{\min}$"),
+def handles() -> list[Line2D]:
+    return [Line2D([], [], **DATA_STYLE, label="data"),
+            Line2D([], [], color=FIT_COLOR, label=r"power-law fit, $k \geq k_{\min}$"),
             Line2D([], [], color="0.5", ls=":", lw=0.8, label=r"$k_{\min}$")]
 
 
 # ---------------------------------------------------------------- panels
-def panel_ccdf(a, s, legend=False):
-    a.loglog(s["k_emp"], s["c_emp"], **DATA)
-    a.loglog(s["k_fit"], s["c_fit"], color=FIT)
-    a.axvline(s["xmin"], color="0.5", ls=":", lw=0.8)
-    w = s["row"]
-    a.text(0.04, 0.04, rf"$\alpha$ = {w['alpha']:.2f} $\pm$ {w['alpha_se']:.2f}" "\n"
-                       rf"$k_{{\min}}$ = {s['xmin']}",
-           transform=a.transAxes, ha="left", va="bottom", fontsize="small",
-           bbox=dict(fc="w", ec="none", pad=0.5, alpha=0.85))
+def panel_ccdf(ax: Axes, degree_set: DegreeSet, legend: bool = False) -> None:
+    """Empirical CCDF, tail fit and k_min line on log-log axes."""
+    ax.loglog(degree_set.ccdf_k, degree_set.ccdf, **DATA_STYLE)
+    ax.loglog(degree_set.fit_k, degree_set.fit_ccdf, color=FIT_COLOR)
+    ax.axvline(degree_set.k_min, color="0.5", ls=":", lw=0.8)
+    fit = degree_set.tail_fit
+    ax.text(0.04, 0.04, rf"$\alpha$ = {fit['alpha']:.2f} $\pm$ {fit['alpha_se']:.2f}" "\n"
+                        rf"$k_{{\min}}$ = {degree_set.k_min}",
+            transform=ax.transAxes, ha="left", va="bottom", fontsize="small",
+            bbox=dict(fc="w", ec="none", pad=0.5, alpha=0.85))
     if legend is True:
-        a.legend(handles=handles(), loc="upper right")
+        ax.legend(handles=handles(), loc="upper right")
 
 
-def plot(axes, models=MODELS, legend="below"):
-    rs = []
-    for row, m in enumerate(models):
-        r = load(m)
-        rs.append(r)
-        for col, s in enumerate(r["sets"]):
-            a = axes[row, col]
-            panel_ccdf(a, s, legend if legend is True else False)
-            a.set_xlabel(XLABEL[col])
-            if col == 3:   # reaction degree spans < 1 decade: plain integer ticks
-                a.set_xticks([2, 4, 8] + ([12] if s["data"].max() >= 12 else []))
-                a.xaxis.set_major_formatter(ScalarFormatter())
-                a.xaxis.set_minor_formatter(NullFormatter())
+def _integer_ticks(ax: Axes, max_degree: int) -> None:
+    """Reaction degree spans < 1 decade: plain integer ticks instead of 10^x."""
+    ax.set_xticks([2, 4, 8] + ([12] if max_degree >= 12 else []))
+    ax.xaxis.set_major_formatter(ScalarFormatter())
+    ax.xaxis.set_minor_formatter(NullFormatter())
+
+
+def plot(axes, models: list[str] = MODELS,
+         legend: bool | str = "below") -> list[list[DegreeSet]]:
+    """Rows = models, columns = degree sets. Returns the degree sets per model."""
+    results = []
+    for row, model_id in enumerate(models):
+        degree_sets = load(model_id)
+        results.append(degree_sets)
+        for col, degree_set in enumerate(degree_sets):
+            ax = axes[row, col]
+            panel_ccdf(ax, degree_set, legend if legend is True else False)
+            ax.set_xlabel(XLABEL[col])
+            if col == REACTION_DEGREE_COLUMN:
+                _integer_ticks(ax, degree_set.degrees.max())
             if col == 0:
-                a.set_ylabel(r"$P(K \geq k)$")
+                ax.set_ylabel(r"$P(K \geq k)$")
     if legend == "below":
         axes[-1, 0].figure.legend(handles=handles(), loc="outside lower center", ncol=3,
                                   frameon=False)
-    return rs
+    return results
 
 
-def make(target="paper"):
+def make(target: str = "paper") -> Figure:
+    """The full figure, with panel letters and the model name as a row header."""
     style.use(target)
     fig, axes = plt.subplots(2, 4, figsize=style.size("paper_full", aspect=0.52),
                              layout="constrained")
-    rs = plot(axes)
-    for r in rs:
-        print(report(r))
+    for model_id, degree_sets in zip(MODELS, plot(axes)):
+        print(report(model_id, degree_sets))
     style.panel_labels(axes.flat, x=-0.30)
-    for row, m in enumerate(MODELS):
-        axes[row, 0].text(-0.08, 1.02, style.MODEL_LABEL[m], transform=axes[row, 0].transAxes,
-                          ha="left", va="bottom")
+    for row, model_id in enumerate(MODELS):
+        axes[row, 0].text(-0.08, 1.02, style.MODEL_LABEL[model_id],
+                          transform=axes[row, 0].transAxes, ha="left", va="bottom")
     return fig
 
 
-def summary():
+def summary() -> dict[str, float]:
     """Tail power-law fit and likelihood-ratio tests per degree distribution, per model."""
     out = {}
-    for m in MODELS:
-        s = style.MODEL_SLUG[m]
-        for i, d in enumerate(load(m)["sets"]):
-            w = d["row"]
-            out.update({f"{s}.d{i}.{k}": float(w[k]) for k in
-                        ("alpha", "alpha_se", "xmin", "k_max", "n_tail", "R_PL_vs_LN", "p_PL_vs_LN",
-                         "R_PL_vs_exp", "p_PL_vs_exp")})
+    for model_id in MODELS:
+        slug = style.MODEL_SLUG[model_id]
+        for i, degree_set in enumerate(load(model_id)):
+            out.update({f"{slug}.d{i}.{key}": float(degree_set.tail_fit[key]) for key in FIT_KEYS})
     return out
 
 
-def main():
+def main() -> None:
     """Render the paper figure and save it through style.save_fig."""
     fig = make("paper")
-    for p in style.save_fig(fig, "figA1_degree_distributions", "paper", inputs=inputs()):
-        print("wrote", p)
+    for path in style.save_fig(fig, "figA1_degree_distributions", "paper", inputs=inputs()):
+        print("wrote", path)
 
 
 if __name__ == "__main__":

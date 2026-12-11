@@ -1,8 +1,8 @@
 """Fig. 6 (fig:random): outcomes of 1,000 degree-preserving randomized networks.
 
-Ported from Random_Network_Comparisons nb cell 6 / plot_failure_summary (cell 4)
-(was archive:results/random_outcomes_1000.png). Reads only random_ensemble_1000.npz, which
-scripts/extract_random_ensemble.py made from the lists saved in cell 6; no FBA here.
+Reads only data/random_ensemble_1000.npz (scripts/extract_random_ensemble.py, from the
+per-seed lists of the Random_Network_Comparisons notebook); no FBA here. Writes
+out/paper/fig06_random_outcomes.{pdf,png} through main().
 
   (a) outcome of each randomized network, both models (stacked percent)
   (b) iML1515: biomass precursors that cannot be made, per randomized network,
@@ -10,132 +10,180 @@ scripts/extract_random_ensemble.py made from the lists saved in cell 6; no FBA h
 """
 from __future__ import annotations
 
+from dataclasses import dataclass
+from pathlib import Path
 
 import numpy as np
 import matplotlib.pyplot as plt
+from matplotlib.axes import Axes
+from matplotlib.figure import Figure
 
-from percfba import style, paths  # noqa: E402
+from percfba import style, paths
 
 MODELS = ["textbook", "iML1515"]
-PREFIX = {"textbook": "core", "iML1515": "iml"}
-CAT_LABEL = ["grows", r"fails only at $Sv = 0$ (waste buildup)", "fails: missing path"]
-CAT_COLOR = [style.C["grow"], style.C["fail_sv"], style.C["fail_path"]]
-CAT_TEXT = ["white", "black", "white"]
+DATA_PREFIX = {"textbook": "core", "iML1515": "iml"}   # key prefix in the .npz
+# outcome categories, in the order of percfba.randomize.OUTCOME_CATS (0, 1, 2)
+OUTCOME_LABEL = ["grows", r"fails only at $Sv = 0$ (waste buildup)", "fails: missing path"]
+OUTCOME_COLOR = [style.C["grow"], style.C["fail_sv"], style.C["fail_path"]]
+OUTCOME_TEXT_COLOR = ["white", "black", "white"]
 MISSING_STYLE = {   # neutral greys: red/orange/green mean outcome categories in (a)
     "paths": dict(color=style.C["fail_sv"], label=r"drains open (paths only)"),
     "sv0": dict(color=style.C["grow"], label=r"strict $Sv = 0$"),
 }
 
 
-def inputs():
+@dataclass
+class EnsembleOutcomes:
+    """Per-seed outcomes of one model's randomized networks.
+
+    outcome : category index per seed (0 grows, 1 fails only at Sv = 0, 2 missing path).
+    missing_sv0, missing_paths : precursors not producible per seed, strict / drains open.
+    """
+    outcome: np.ndarray
+    n_precursors: int
+    missing_sv0: np.ndarray
+    missing_paths: np.ndarray
+
+    @property
+    def counts(self) -> np.ndarray:
+        """Seeds per outcome category (length 3)."""
+        return np.bincount(self.outcome, minlength=3)
+
+    @property
+    def fails(self) -> np.ndarray:
+        """True for each seed that does not grow."""
+        return self.outcome > 0
+
+    @property
+    def pct_paths_exist(self) -> float:
+        """Percent of seeds in which every precursor has a path (categories 0 and 1)."""
+        return 100 * (self.outcome < 2).mean()
+
+    def missing(self, kind: str) -> np.ndarray:
+        """missing_sv0 (kind="sv0") or missing_paths (kind="paths")."""
+        return {"sv0": self.missing_sv0, "paths": self.missing_paths}[kind]
+
+
+def inputs() -> list[Path]:
     return [paths.data("random_ensemble_1000.npz")]
 
 
-def load():
-    d = np.load(paths.data("random_ensemble_1000.npz"))
-    r = {"n": len(d["seeds"])}
-    for m in MODELS:
-        p = PREFIX[m]
-        cat = d[f"{p}_cat"]
-        r[m] = dict(cat=cat, frac=np.bincount(cat, minlength=3) / len(cat),
-                    n_prec=int(d[f"{p}_n_prec"]),
-                    sv0=d[f"{p}_missing_sv0"], paths=d[f"{p}_missing_paths"])
-    return r
+def load() -> tuple[int, dict[str, EnsembleOutcomes]]:
+    """(number of seeds, {model id: EnsembleOutcomes})."""
+    data = np.load(paths.data("random_ensemble_1000.npz"))
+    results = {}
+    for model_id in MODELS:
+        prefix = DATA_PREFIX[model_id]
+        results[model_id] = EnsembleOutcomes(outcome=data[f"{prefix}_cat"],
+                                             n_precursors=int(data[f"{prefix}_n_prec"]),
+                                             missing_sv0=data[f"{prefix}_missing_sv0"],
+                                             missing_paths=data[f"{prefix}_missing_paths"])
+    return len(data["seeds"]), results
 
 
-def report(r):
+def report(n_seeds: int, results: dict[str, EnsembleOutcomes]) -> str:
+    """Outcome counts and, for failing seeds, mean missing precursors, per model."""
     lines = []
-    for m in MODELS:
-        x = r[m]
-        counts = np.bincount(x["cat"], minlength=3)
-        lines.append(f"{m}: n = {r['n']}, n_prec = {x['n_prec']}; "
-                     + ", ".join(f"{c} {k} ({100 * k / r['n']:.1f}%)" for c, k in zip(CAT_LABEL, counts)))
-        fail = x["cat"] > 0
-        if fail.any():
-            lines.append(f"  non-growing {fail.sum()}: mean missing strict {x['sv0'][fail].mean():.2f}, "
-                         f"paths only {x['paths'][fail].mean():.2f} of {x['n_prec']}; "
-                         f"paths exist in {100 * (x['cat'] < 2).mean():.1f}% of all runs")
+    for model_id in MODELS:
+        result = results[model_id]
+        lines.append(f"{model_id}: n = {n_seeds}, n_prec = {result.n_precursors}; "
+                     + ", ".join(f"{label} {count} ({100 * count / n_seeds:.1f}%)"
+                                 for label, count in zip(OUTCOME_LABEL, result.counts)))
+        fails = result.fails
+        if fails.any():
+            lines.append(f"  non-growing {fails.sum()}: mean missing strict "
+                         f"{result.missing_sv0[fails].mean():.2f}, "
+                         f"paths only {result.missing_paths[fails].mean():.2f} of "
+                         f"{result.n_precursors}; "
+                         f"paths exist in {result.pct_paths_exist:.1f}% of all runs")
     return "\n".join(lines)
 
 
 # ---------------------------------------------------------------- panels
-def panel_outcomes(a, r, legend=True):
+def panel_outcomes(ax: Axes, n_seeds: int, results: dict[str, EnsembleOutcomes],
+                   legend: bool | str = True) -> None:
+    """(a) stacked percent of seeds per outcome, one bar per model."""
     x = np.arange(len(MODELS))
     bottom = np.zeros(len(MODELS))
-    for c in range(3):
-        v = 100 * np.array([r[m]["frac"][c] for m in MODELS])
-        a.bar(x, v, 0.55, bottom=bottom, color=CAT_COLOR[c], edgecolor="white", lw=0.6,
-              label=CAT_LABEL[c])
-        for i, vi in enumerate(v):
-            if vi >= 7:
-                a.text(x[i], bottom[i] + vi / 2, f"{vi:.0f}%" if vi == 100 else f"{vi:.1f}%",
-                       ha="center", va="center", color=CAT_TEXT[c], fontsize="small")
-        bottom += v
-    a.set_xticks(x, [f"{style.MODEL_LABEL[m]}\n(k={r[m]['n_prec']})"
-                     for m in MODELS])
-    a.set(xlim=(-0.6, len(MODELS) - 0.4), ylim=(0, 100),
-          ylabel=f"randomized networks\n(%, $n$ = {r['n']:,})")
-    style.legend(a, legend, "upper left", pad_below=0.32)
+    for category in range(3):
+        percent = 100 * np.array([results[m].counts[category] / n_seeds for m in MODELS])
+        ax.bar(x, percent, 0.55, bottom=bottom, color=OUTCOME_COLOR[category], edgecolor="white",
+               lw=0.6, label=OUTCOME_LABEL[category])
+        for i, value in enumerate(percent):
+            if value >= 7:   # label only segments tall enough to hold the text
+                ax.text(x[i], bottom[i] + value / 2,
+                        f"{value:.0f}%" if value == 100 else f"{value:.1f}%",
+                        ha="center", va="center", color=OUTCOME_TEXT_COLOR[category],
+                        fontsize="small")
+        bottom += percent
+    ax.set_xticks(x, [f"{style.MODEL_LABEL[m]}\n(k={results[m].n_precursors})" for m in MODELS])
+    ax.set(xlim=(-0.6, len(MODELS) - 0.4), ylim=(0, 100),
+           ylabel=f"randomized networks\n(%, $n$ = {n_seeds:,})")
+    style.legend(ax, legend, "upper left", pad_below=0.32)
 
 
-def panel_missing(a, r, m="iML1515", legend=True):
-    x = r[m]
-    ks = np.arange(0, max(int(x["sv0"].max()), 3) + 1)
-    w = 0.4
-    top = max((x[key] == k).sum() for key in ("paths", "sv0") for k in ks)
-    for j, key in enumerate(["paths", "sv0"]):
-        counts = np.array([(x[key] == k).sum() for k in ks])
-        bars = a.bar(ks + (j - 0.5) * w, counts, w, edgecolor="white", lw=0.4, **MISSING_STYLE[key])
-        for b, cnt in zip(bars, counts):
-            if cnt > 0:
-                a.text(b.get_x() + b.get_width() / 2, cnt + 0.01 * top, str(cnt), ha="center", va="bottom",
-                       fontsize=5.5, color=MISSING_STYLE[key]["color"] if key == "sv0" else "0.45")
-    a.set_xticks(ks)
-    a.set(xlim=(ks[0] - 0.6, ks[-1] + 0.6), ylim=(0, 1.12 * top),
-          xlabel=f"biomass precursors not producible (of {x['n_prec']})",
-          ylabel="randomized networks")
-    a.text(0.97, 0.96, style.MODEL_LABEL[m], transform=a.transAxes, ha="right", va="top")
-    style.legend(a, legend, "upper right", pad_below=0.32)
+def panel_missing(ax: Axes, result: EnsembleOutcomes, model_id: str = "iML1515",
+                  legend: bool | str = True) -> None:
+    """(b) histogram of missing precursors per seed, strict Sv = 0 and drains open."""
+    n_missing = np.arange(0, max(int(result.missing_sv0.max()), 3) + 1)
+    width = 0.4
+    top = max((result.missing(kind) == k).sum() for kind in ("paths", "sv0") for k in n_missing)
+    for j, kind in enumerate(["paths", "sv0"]):
+        counts = np.array([(result.missing(kind) == k).sum() for k in n_missing])
+        bars = ax.bar(n_missing + (j - 0.5) * width, counts, width, edgecolor="white", lw=0.4,
+                      **MISSING_STYLE[kind])
+        for bar, count in zip(bars, counts):
+            if count > 0:
+                ax.text(bar.get_x() + bar.get_width() / 2, count + 0.01 * top, str(count),
+                        ha="center", va="bottom", fontsize=5.5,
+                        color=MISSING_STYLE[kind]["color"] if kind == "sv0" else "0.45")
+    ax.set_xticks(n_missing)
+    ax.set(xlim=(n_missing[0] - 0.6, n_missing[-1] + 0.6), ylim=(0, 1.12 * top),
+           xlabel=f"biomass precursors not producible (of {result.n_precursors})",
+           ylabel="randomized networks")
+    ax.text(0.97, 0.96, style.MODEL_LABEL[model_id], transform=ax.transAxes, ha="right", va="top")
+    style.legend(ax, legend, "upper right", pad_below=0.32)
 
 
-def plot(axes, legend="below"):
-    r = load()
-    panel_outcomes(axes[0], r, legend=legend)
-    panel_missing(axes[1], r, legend=legend)
-    return r
+def plot(axes, legend: bool | str = "below") -> tuple[int, dict[str, EnsembleOutcomes]]:
+    """Draw (a) and (b) into two axes. Returns load()'s result."""
+    n_seeds, results = load()
+    panel_outcomes(axes[0], n_seeds, results, legend=legend)
+    panel_missing(axes[1], results["iML1515"], legend=legend)
+    return n_seeds, results
 
 
-def make(target="paper"):
+def make(target: str = "paper") -> Figure:
+    """The full figure, with panel letters."""
     style.use(target)
     fig, axes = plt.subplots(1, 2, figsize=style.size("paper_full", aspect=0.40),
                              layout="constrained", width_ratios=[1, 1.35])
-    r = plot(axes)
-    print(report(r))
+    print(report(*plot(axes)))
     style.panel_labels(axes, x=-0.18)
     return fig
 
 
-def summary():
+def summary() -> dict[str, float | int | None]:
     """Outcome counts and missing-precursor means of the 1000-seed ensemble, per model."""
-    r = load()
-    out = {"n": r["n"]}
-    for m in MODELS:
-        x, s = r[m], style.MODEL_SLUG[m]
-        counts = np.bincount(x["cat"], minlength=3)
-        fail = x["cat"] > 0
-        out.update({f"{s}.n_prec": x["n_prec"], f"{s}.n_grow": int(counts[0]),
-                    f"{s}.n_fail_sv": int(counts[1]), f"{s}.n_fail_path": int(counts[2]),
-                    f"{s}.pct_paths_exist": float(100 * (x["cat"] < 2).mean()),
-                    f"{s}.missing_strict": float(x["sv0"][fail].mean()) if fail.any() else None,
-                    f"{s}.missing_paths": float(x["paths"][fail].mean()) if fail.any() else None})
+    n_seeds, results = load()
+    out = {"n": n_seeds}
+    for model_id in MODELS:
+        result, slug = results[model_id], style.MODEL_SLUG[model_id]
+        counts, fails = result.counts, result.fails
+        out.update({
+            f"{slug}.n_prec": result.n_precursors, f"{slug}.n_grow": int(counts[0]),
+            f"{slug}.n_fail_sv": int(counts[1]), f"{slug}.n_fail_path": int(counts[2]),
+            f"{slug}.pct_paths_exist": float(result.pct_paths_exist),
+            f"{slug}.missing_strict": float(result.missing_sv0[fails].mean()) if fails.any() else None,
+            f"{slug}.missing_paths": float(result.missing_paths[fails].mean()) if fails.any() else None})
     return out
 
 
-def main():
+def main() -> None:
     """Render the paper figure and save it through style.save_fig."""
     fig = make("paper")
-    for p in style.save_fig(fig, "fig06_random_outcomes", "paper", inputs=inputs()):
-        print("wrote", p)
+    for path in style.save_fig(fig, "fig06_random_outcomes", "paper", inputs=inputs()):
+        print("wrote", path)
 
 
 if __name__ == "__main__":
