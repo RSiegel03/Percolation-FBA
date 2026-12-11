@@ -6,18 +6,18 @@
 sweep             notebook cell   writes (in $PERCFBA_DATA, default data/)       FBA?
 essentiality      B1/B3           model_summary_<model>.json                     yes
 complexity        B4              complexity_<model>.npz                         yes
-richness          B7              richness_<slug>.npz                            yes
-joint             B8              joint_<slug>[_zoomed].npz                      yes
+richness          B7              richness_<model>.npz                            yes
+joint             B8              joint_<model>[_zoomed].npz                      yes
 mu --along complexity   B5        mu_<model>[_zoomed].npz       (reads complexity_<model>.npz)
-mu --along richness     -         mu_richness_<model>.npz       (reads richness_<slug>.npz)
-mu --along joint        -         mu_joint_<model>[_zoomed].npz (reads joint_<slug>[_zoomed].npz)
+mu --along richness     -         mu_richness_<model>.npz       (reads richness_<model>.npz)
+mu --along joint        -         mu_joint_<model>[_zoomed].npz (reads joint_<model>[_zoomed].npz)
 targeted          C1              targeted_<model>.npz                           yes
 random-ensemble   Random nb 4     random_ensemble_<n>.npz (--model both)          yes
 random-structure  (D3, new)       random_structure_ensemble_<model>.npz          no (graph only)
 random-structure --layout  nb 2   random_structure_<model>.npz (fig07: seed-0 layout; FBA
                                   biomass check unless --no-biomass)
 
-<slug> is "ec_core" for textbook (the notebooks' name) and the model id otherwise. "_zoomed"
+<model> is the model id (textbook or iML1515); "_zoomed"
 is added when the phi or f range is not [0, 1]. Keys are those of the existing files (see
 CLAUDE.md "Cached data keys"); every file also stores `command` (the exact command line),
 `git_hash`, `created` and package/solver versions. essentiality's JSON holds the growth rates
@@ -114,16 +114,12 @@ def log(msg):
     print(f"[{time.time() - T0:8.1f}s] {msg}", flush=True)
 
 
-def slug(model_id):
-    return "ec_core" if model_id == "textbook" else model_id
-
-
 # ---------------------------------------------------------------- arguments
 def build_parser():
     ap = argparse.ArgumentParser(
         prog="python -m percfba.run",
         description="Run one sweep and write its file to $PERCFBA_DATA (default data/).\n\n"
-                    + __doc__[__doc__.index("sweep  "):__doc__.index("<slug> is")],
+                    + __doc__[__doc__.index("sweep  "):__doc__.index("<model> is")],
         epilog="Defaults, seeds, naming and the M3 launch line: the module docstring "
                "(python -c 'import percfba.run as r; print(r.__doc__)').",
         formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -227,12 +223,12 @@ def resolve(args):
         name = f"complexity_{mid}.npz"
     elif s == "richness":
         r["f"] = _grid(args, "f", (0.0, 1.0, 101))
-        name = f"richness_{slug(mid)}.npz"
+        name = f"richness_{mid}.npz"
     elif s == "joint":
         r["phi"] = _grid(args, "phi", (0.95 if iml else 0.0, 1.0, 50))
         r["f"] = _grid(args, "f", (0.6 if iml else 0.0, 1.0, 50))
         zoomed = r["phi"][:2] != (0.0, 1.0) or r["f"][:2] != (0.0, 1.0)
-        name = f"joint_{slug(mid)}{'_zoomed' if zoomed else ''}.npz"
+        name = f"joint_{mid}{'_zoomed' if zoomed else ''}.npz"
     elif s == "essentiality":
         name = f"model_summary_{mid}.json"
     elif s == "targeted":
@@ -245,10 +241,10 @@ def resolve(args):
             r["source"] = args.source or f"complexity_{mid}.npz"
             name = f"mu_{mid}{'' if r['phi'][:2] == (0.0, 1.0) else '_zoomed'}.npz"
         elif args.along == "richness":
-            r["source"] = args.source or f"richness_{slug(mid)}.npz"
+            r["source"] = args.source or f"richness_{mid}.npz"
             name = f"mu_richness_{mid}.npz"
         else:
-            r["source"] = args.source or ("joint_iML1515_zoomed.npz" if iml else "joint_ec_core.npz")
+            r["source"] = args.source or ("joint_iML1515_zoomed.npz" if iml else "joint_textbook.npz")
             name = f"mu_joint_{mid}{'_zoomed' if 'zoomed' in r['source'] else ''}.npz"
         r["n_reps"], r["seed"] = args.n_reps, args.seed        # None: from the source file
         src = paths.DATA_DIR / r["source"]

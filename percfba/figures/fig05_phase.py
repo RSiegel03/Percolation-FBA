@@ -20,7 +20,7 @@ from percfba import style, paths  # noqa: E402
 
 N_REPS_JOINT = 20  # B8: replicates per grid (not stored in the npz)
 # (row key, model, npz)
-ROWS = [("core", "textbook", "joint_ec_core.npz"),
+ROWS = [("core", "textbook", "joint_textbook.npz"),
         ("iml_zoom", "iML1515", "joint_iML1515_zoomed.npz")]
 ROWS_FULL = [ROWS[0], ("iml", "iML1515", "joint_iML1515.npz"), ROWS[1]]
 COLS = [("viable", "FBA"), ("mf", r"mean-field $S^k$")]

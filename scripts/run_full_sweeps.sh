@@ -16,8 +16,8 @@
 # on phi in [0.95, 1], f in [0.6, 1]; random sweeps seeds 0..999. mu --along richness/joint replays the
 # orders, seed and n_reps stored in its source file, so it must run after that sweep.
 #
-# Files replaced in data/ (--force): complexity_{textbook,iML1515}, richness_{ec_core,iML1515},
-#   joint_ec_core, joint_iML1515_zoomed, mu_textbook, mu_iML1515_zoomed, mu_richness_{textbook,iML1515},
+# Files replaced in data/ (--force): complexity_{textbook,iML1515}, richness_{textbook,iML1515},
+#   joint_textbook, joint_iML1515_zoomed, mu_textbook, mu_iML1515_zoomed, mu_richness_{textbook,iML1515},
 #   mu_joint_textbook, mu_joint_iML1515_zoomed, targeted_iML1515 (20 -> 100 reps), random_ensemble_1000
 #   (ecModels -> BiGG, D7; .npz only, the _lists.json stays). New files: model_summary_{textbook,iML1515}.json,
 #   targeted_textbook.npz, random_structure_ensemble_{textbook,iML1515}.npz.

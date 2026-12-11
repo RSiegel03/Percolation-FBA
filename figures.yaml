@@ -30,7 +30,7 @@ fig03_complexity:
 
 fig04_richness:
   script: figures/fig04_richness.py
-  inputs: [data/richness_ec_core.npz, data/richness_iML1515.npz]
+  inputs: [data/richness_textbook.npz, data/richness_iML1515.npz]
   outputs: [out/paper/fig04_richness.pdf, out/paper/fig04_richness.png]
   replaces: [archive:results/richness_ec_core.png, archive:results/richness_iML1515.png]   # notebook cell B7 (both notebooks)
   used_in: {paper: fig:richness}
@@ -38,7 +38,7 @@ fig04_richness:
 
 fig05_phase:
   script: figures/fig05_phase.py
-  inputs: [data/joint_ec_core.npz, data/joint_iML1515_zoomed.npz]   # `--full` draft also reads data/joint_iML1515.npz
+  inputs: [data/joint_textbook.npz, data/joint_iML1515_zoomed.npz]   # `--full` draft also reads data/joint_iML1515.npz
   outputs: [out/paper/fig05_phase.pdf, out/paper/fig05_phase.png]
   replaces: [archive:results/joint_ec_core.png, archive:results/joint_iML1515.png, archive:results/joint_iML1515_zoomed.png]   # notebook cell B8 (both notebooks); zoomed grid has no cell
   used_in: {paper: fig:phase}

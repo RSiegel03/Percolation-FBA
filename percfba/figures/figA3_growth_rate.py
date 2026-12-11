@@ -11,7 +11,7 @@ Rows: E. coli core, iML1515. Columns:
 A panel whose file has not been computed yet says so, with the command that makes it.
 Panels (a) and (b) mark the FBA critical point: the mean of the per-replicate thresholds
 phi*_i = n*_i / N (data/complexity_<model>.npz) or f*_i = n*_f,i / M
-(data/richness_<ec_core|iML1515>.npz), as in fig03/fig04, with a +/- SD band.
+(data/richness_<model>.npz), as in fig03/fig04, with a +/- SD band.
 """
 from __future__ import annotations
 
@@ -35,7 +35,7 @@ SWEEPS = ["complexity", "richness", "joint"]
 THRESH_FILES = {  # (sweep, model) -> cached FBA threshold sweep, key, normaliser key
     ("complexity", "textbook"): ("complexity_textbook.npz", "nstar_fba", "N"),
     ("complexity", "iML1515"): ("complexity_iML1515.npz", "nstar_fba", "N"),
-    ("richness", "textbook"): ("richness_ec_core.npz", "nstar_f", "M"),
+    ("richness", "textbook"): ("richness_textbook.npz", "nstar_f", "M"),
     ("richness", "iML1515"): ("richness_iML1515.npz", "nstar_f", "M"),
 }
 XLIM_PHI = {"textbook": (0.0, 1.0), "iML1515": (0.95, 1.0)}   # as fig03

@@ -18,7 +18,7 @@ from percfba.meanfield import K_PRECURSORS, f_c  # noqa: E402
 from percfba.sweeps import wilson, p_grow  # noqa: E402
 
 MODELS = ["textbook", "iML1515"]
-NPZ = {"textbook": "richness_ec_core.npz", "iML1515": "richness_iML1515.npz"}
+NPZ = {"textbook": "richness_textbook.npz", "iML1515": "richness_iML1515.npz"}
 
 
 def inputs():
