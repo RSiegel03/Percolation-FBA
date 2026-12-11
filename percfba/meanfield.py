@@ -73,6 +73,14 @@ def mean_field_f_curve(fs, phi, sub_pmf, prod_pmf):
     return S, fs[np.argmax(np.diff(S)) + 1]
 
 
+def mean_field_grid(phi_vals, f_vals, f_supplied, sub_pmf, prod_pmf, k):
+    """B8: mean-field S^k on the (f, phi) grid, shape (len(f_vals), len(phi_vals)).
+    Richness f supplies the fraction f * f_supplied of metabolites."""
+    G_R, G_M = pgf(sub_pmf), pgf(prod_pmf)
+    return np.array([[mean_field(p, f * f_supplied, G_R, G_M)[0] ** k for p in phi_vals]
+                     for f in f_vals])
+
+
 # A3 / B2d: example substrate pmf. 0% rxns have 0 substrates, 30% have 1, 50% have 2, 20% have 3
 SYNTHETIC_SUB_PMF = np.array([0, .3, .5, .2])
 
