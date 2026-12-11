@@ -119,6 +119,14 @@ Work happens on a new branch (`reconcile`), one commit per step, with the diff s
 9. **R9. Regression test.** `tests/test_values.py` rebuilds `values.json` from `data/` and compares it with a committed copy, so any drift between code and paper fails loudly.
 10. **R10. Paper edits.** `paper_edits.md` with old → new text for every M row and caption, using the re-run values, for you to apply in Overleaf. M11 and M12 are left to your teammate.
 
+Two steps were added on Dec 11 after S1 started:
+
+- **R11. Readability pass.** Rewrite `percfba/` and the sweep CLI for a human reader, without changing any number (acceptance: `values.json` identical before and after). Follows the readability rules at the end of this plan. Main targets found in the current code:
+  - Verification `check()` / `assert` calls scattered through `scripts/` (14 in `compute_meanfield_inputs.py` alone) move into `tests/`; library code keeps only input validation that raises a clear `ValueError`.
+  - Duplicate helpers: `compute_targeted_iML1515.py` re-defines `model_to_graph`, `reaction_nodes`, `set_complete_medium`, `grows_without` and `bisect_threshold`; five scripts each define `log()`; four figures each define `_legend()` / `_note()`. Each gets one home in the package.
+  - Unclear names: `r` (476 uses) and `d` (191) as result dicts, `ns`, `mf`, `rz`, `nstar`, `f_sup`, `emp_*`, `halves`, and two slugs for one model (`ec_core` vs `textbook`). Renamed from the glossary in `docs/VARIABLES.md`; result dicts become small dataclasses.
+- **R12. Documentation site.** MkDocs with the Material theme, `mkdocstrings[python]` for the API pages and `mkdocs-jupyter` to render the notebooks. Pages: Home, Getting started (install, environments), Reproduce the paper (each figure and table → its notebook and sweep command), Concepts (the glossary), Sweep CLI (every sweep with one example), API reference (one page per module, generated from docstrings, with source shown), Notebooks, Contributing (layout, conventions, how to add a figure or sweep). `mkdocs serve` previews it locally; `mkdocs gh-deploy` publishes it to GitHub Pages if you want. The API pages link each function to its source line, which is the navigation aid for editing without Claude Code.
+
 Code changes (R2–R4, R6–R9) can go through folder access to your Code folder. Running sweeps and checking figures (R1, R5) needs a session on your machine for the Gurobi env.
 
 ## Proposed notebooks
@@ -157,16 +165,17 @@ All decisions are settled. Ryan's notes are kept inline after each recommendatio
 
 ## Implementation sessions
 
-Work is split into six agent sessions, each one stage with a clear end point and one commit per R step on branch `reconcile`. A session starts from the repo's CLAUDE.md and this plan, never from earlier chat history.
+Work is split into seven agent sessions, each one stage with a clear end point and one commit per R step on branch `reconcile`. A session starts from the repo's CLAUDE.md and this plan, never from earlier chat history.
 
 | Session | Steps | Runs where | Done when |
 | --- | --- | --- | --- |
 | S1 | R1, R3, R2 skeleton (`network_stats`, `figures/`, `values` modules) | Your machine (anaconda base) | Current figure summaries reproduce unchanged; U1–U4 values match §4.1 or each shift is listed |
 | S2 | R4 sweep CLI | Folder access, no FBA | `python -m percfba.run --help` lists every sweep; a 2-replicate textbook smoke run passes (ask before running) |
-| S3 | R5 sweep re-runs | Your machine (M3 + Gurobi), smoke runs only | Every sweep has a smoke output in `data/smoke/` that the figures load; `run_full_sweeps.sh` committed with runtime estimates. Ryan then runs it; S4 can start on smoke data, and its final values wait for the full runs |
-| S4 | R6 notebooks, R7 figure fixes | Your machine | All eight notebooks run top to bottom from `data/`; PNGs written |
-| S5 | R8 docs, R9 regression test | Folder access | Docstrings complete, `docs/VARIABLES.md`, README, `tests/test_values.py` passes |
-| S6 | R10 paper edits | Folder access | `paper_edits.md` covers every M row and caption, with the re-run values |
+| S3 | R5 smoke runs + `run_full_sweeps.sh` | Your machine (M3 + Gurobi), smoke runs only | Every sweep has a smoke output in `data/smoke/` that the figures load; `run_full_sweeps.sh` committed with runtime estimates. Ryan then runs it |
+| S4 | R11 readability pass | Your machine (anaconda base, M3 for one smoke run) | `values.json` byte-identical before and after; no duplicate helpers; no `assert`/`check()` outside `tests/`; every rename listed in `docs/VARIABLES.md` |
+| S5 | R6 notebooks, R7 figure fixes | Your machine | All eight notebooks run top to bottom from `data/` (or `data/smoke/`); PNGs written |
+| S6 | R8 docstrings, R12 docs site, R9 regression test | Folder access; `mkdocs build --strict` on your machine | `mkdocs build --strict` has no warnings; every public function has a docstring; `tests/` passes |
+| S7 | R10 paper edits | Folder access | `paper_edits.md` covers every M row and caption, using the full-run values |
 
 ### Rules for every session
 
@@ -180,5 +189,37 @@ Work is split into six agent sessions, each one stage with a clear end point and
 8. **Hand off in CLAUDE.md.** At the end of each session, replace the old cleanup-stage section with a short status block: steps done, the commit hashes, open issues, and the next session's first command. Keep it under 30 lines.
 9. **Never edit the paper.** The tex lives in Overleaf; changes go only into `paper_edits.md`. M11 and M12 are left to your teammate.
 10. **Environments.** Figures, notebooks and tests use anaconda base; anything that imports cobra or calls Gurobi uses M3.
+
+### Context management
+
+The cheapest context is the one never loaded, so rules 1–2 above do most of the work. Compaction is for step boundaries only; a fresh start from CLAUDE.md is usually cheaper and more accurate than a summary of a long session.
+
+| Context used (`/context`) | Where you are | Action |
+| --- | --- | --- |
+| Under \~40% | anywhere | Keep working |
+| \~40–60% | at an R-step boundary (just committed) | `/compact` with a focus line (below) |
+| \~40–60% | mid-step | Finish the step and commit first; never compact mid-edit or before a diff review |
+| Over \~60%, or a second compaction would be needed in the same step | anywhere | Commit, write the CLAUDE.md status block, `/clear`, restart from the plan and CLAUDE.md |
+
+The percentages are a rough guide, not a hard rule.
+
+- **When to check.** Run `/context` after each commit and before any large read or long run. Not more often; checking is cheap, but acting on it mid-step is not.
+- **Focus line for `/compact`.** "Keep: current session and R step, files changed and why, commit hashes, value diffs and open issues. Drop: file contents, tool output, finished steps' details."
+- **After a compaction or clear,** re-read only the plan rows for the current step and the CLAUDE.md status block, not whole files.
+- **At most one compaction per R step.** Needing two means the step is too big: split it in CLAUDE.md and hand off.
+- **Sessions end by handing off, not by compacting.** The status block (rule 8) is the only state carried to the next session.
+
+### Readability rules (S4 onward)
+
+These apply to every file a session touches from S4 on. The test for each change is whether a biology student who knows Python could follow it without asking.
+
+1. **One name per concept.** Use the glossary names in `docs/VARIABLES.md` everywhere, e.g. `complexity` (φ), `richness` (f), `n_internal` (N), `n_exchanges` (M), `n_essential` (E), `threshold_index` (n\*). Single letters are allowed only for loop indices and inside a formula that matches the paper's notation, with the formula cited in a comment.
+2. **One model slug.** `textbook` and `iML1515` everywhere, including file names (`richness_textbook.npz`, not `ec_core`).
+3. **Self-contained modules.** A function lives in exactly one module; scripts, figures and notebooks import it. A module's top docstring says what it does, what it reads and what it writes.
+4. **No verification code in the library.** Checks against old notebook printouts go in `tests/`. Library functions validate inputs only, raising `ValueError` with a sentence that says what was wrong.
+5. **Small, typed functions.** Type hints on every signature; functions under about 40 lines; return a dataclass with named fields instead of a dict with short keys.
+6. **Docstrings say what, not how.** NumPy style: one-line summary, Parameters (with units and allowed values), Returns, and the paper section or equation it implements.
+7. **Comments explain why.** Remove comments that restate the code and notebook-cell provenance notes (the history is in git); keep the reasons behind non-obvious choices (seeds, tolerances, protected reactions).
+8. **Behaviour must not change.** Rebuild `values.json` and diff it after each module. Any difference stops the session and is reported.
 
 A Markdown copy of this plan is saved in the repo as `docs/reconcile_plan.md` so local sessions can read it without the doc.
