@@ -64,6 +64,7 @@ from datetime import datetime, timezone
 import numpy as np
 
 from percfba import paths
+from percfba.progress import Progress
 
 SWEEPS = ("essentiality", "complexity", "richness", "joint", "mu", "targeted",
           "random-ensemble", "random-structure")
@@ -544,11 +545,11 @@ def run_random_structure(r):
         f"path sources {'all' if n_src is None else n_src}; seeds {seeds[0]}..{seeds[-1]}")
     real = structure_row(G, protect, n_src, r["path_seed"])
     rows = []
+    prog = Progress(len(seeds), "networks", log)
     for s in seeds:
         H = rz.randomize_graph(G, protect=protect, seed=int(s))
         rows.append(structure_row(H, protect, n_src, r["path_seed"] + 1 + int(s)))
-        if len(rows) % 10 == 0 or len(rows) == len(seeds):
-            log(f"  {len(rows)}/{len(seeds)} networks")
+        prog.step()
     res = dict(seeds=seeds, protect=np.array(protect), n_sources=r["n_sources"],
                path_seed=r["path_seed"],
                model_source="cobra bundled textbook" if mid == "textbook" else "BiGG")

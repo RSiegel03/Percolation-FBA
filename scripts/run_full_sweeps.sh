@@ -4,6 +4,7 @@
 #   bash scripts/run_full_sweeps.sh              # everything, core first, then iML1515 (~2 h)
 #   bash scripts/run_full_sweeps.sh textbook     # one model block only (textbook | iML1515 | random)
 #   DRY_RUN=1 bash scripts/run_full_sweeps.sh    # print resolved settings and output paths; loads nothing
+#   watch -n 30 python -m percfba.progress       # in a second terminal: replicate % and eta of every sweep
 #
 # Every command runs in a fresh M3 process (Gurobi; `env -i` line from the percfba/run.py docstring) and
 # writes to data/ (PERCFBA_DATA unset -> data/). One log per sweep: logs/<sweep>_<model>.log; the block

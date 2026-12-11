@@ -18,6 +18,7 @@ import networkx as nx
 import numpy as np
 
 from percfba.model import model_to_graph, reaction_nodes  # noqa: F401  (same code as cell 0)
+from percfba.progress import Progress
 
 # cell 0: PROTECT_IML. PROTECT_CORE is the same choice for E. coli core (its ATPM and biomass
 # reactions; the cell used ("ATPM",), which rewires identically: objective nodes never move).
@@ -249,10 +250,9 @@ def classify_randomized_runs(G_base, protect, n_runs=5, label="", eps=1e-6, seed
     needed = sorted(G_base.predecessors(bio_id))
     records = []
     seeds = range(n_runs) if seeds is None else seeds
+    prog = Progress(len(seeds), f"[{label}] seeds", log if label else None)
 
     for seed in seeds:
-        if label:
-            log(f"  [{label}] running seed {seed + 1}/{n_runs}...")
         G_r = randomize_graph(G_base, protect=protect, seed=seed)
         m = graph_to_model(G_r)
         for rxn in m.reactions:
@@ -331,4 +331,5 @@ def classify_randomized_runs(G_base, protect, n_runs=5, label="", eps=1e-6, seed
             "missing_paths_only": missing_paths_only,
             "n_prec": len(needed),
         })
+        prog.step()
     return records

@@ -27,6 +27,8 @@ import warnings
 
 import numpy as np
 
+from .progress import Progress
+
 
 def bisect_threshold(test, n_max):
     """Smallest n in [0, n_max] with test(n) True, for a monotone test
@@ -69,6 +71,7 @@ def mu_sweep(model, internal, orders, nstar, n_total, phis_mu, mu_full, log=None
     """
     N = n_total
     mu = np.full((len(orders), len(phis_mu)), np.nan)
+    prog = Progress(len(orders), "mu", log)
     for i, order in enumerate(orders):
         for j, p in enumerate(phis_mu):
             n = int(p * N)                      # as in B5 (not p_grow's floor + 1e-9)
@@ -77,8 +80,7 @@ def mu_sweep(model, internal, orders, nstar, n_total, phis_mu, mu_full, log=None
                     for jj in order[n:]:
                         model.reactions.get_by_id(internal[jj]).bounds = (0, 0)
                     mu[i, j] = model.slim_optimize(error_value=0.0) / mu_full
-        if log is not None and (i + 1) % 10 == 0:
-            log(f"{i + 1}/{len(orders)} replicates")
+        prog.step()
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", RuntimeWarning)   # "Mean of empty slice"
         mu_bar = np.nanmean(mu, axis=0)
@@ -132,6 +134,7 @@ def mu_richness_sweep(model, exchanges, ex_orders, fs, mu_full, log=None):
     M = len(exchanges)
     keep = np.floor(np.asarray(fs) * M + 1e-9).astype(int)
     mu = np.full((len(ex_orders), len(fs)), np.nan)
+    prog = Progress(len(ex_orders), "mu richness", log)
     for i, ex_order in enumerate(ex_orders):
         for j in reversed(range(len(fs))):
             open_ex = set(ex_order[:keep[j]])
@@ -142,8 +145,7 @@ def mu_richness_sweep(model, exchanges, ex_orders, fs, mu_full, log=None):
             if g <= EPS:
                 break
             mu[i, j] = g / mu_full
-        if log is not None and (i + 1) % 10 == 0:
-            log(f"{i + 1}/{len(ex_orders)} replicates")
+        prog.step()
     return mu
 
 
@@ -161,6 +163,7 @@ def mu_joint_sweep(model, internal, exchanges, orders, f_vals, phi_vals, mu_full
     f_vals, phi_vals = np.asarray(f_vals), np.asarray(phi_vals)
     keep = np.floor(phi_vals * N + 1e-9).astype(int)
     mu = np.full((len(orders), len(f_vals), len(phi_vals)), np.nan)
+    prog = Progress(len(orders), "mu joint", log)
     for i, (order, ex_order) in enumerate(orders):
         for a_, f in enumerate(f_vals):
             open_ex = set(ex_order[:int(f * M)])
@@ -175,8 +178,7 @@ def mu_joint_sweep(model, internal, exchanges, orders, f_vals, phi_vals, mu_full
                     if g <= EPS:
                         break
                     mu[i, a_, b] = g / mu_full
-        if log is not None:
-            log(f"{i + 1}/{len(orders)} replicates")
+        prog.step()
     return mu
 
 
@@ -229,13 +231,13 @@ def complexity_sweep(ns, n_reps=100, seed=1, log=None):
     rng = np.random.default_rng(seed)
     N = len(internal)
     orders, nstar_fba = [], []
+    prog = Progress(n_reps, "complexity", log)
     for i in range(n_reps):
         order = rng.permutation(N)
         off_after = lambda n: [internal[j] for j in order[n:]]   # knock out all after n
         nstar_fba.append(bisect_threshold(lambda n: grows_without(model, off_after(n)), N))
         orders.append(order)
-        if log is not None and (i + 1) % 10 == 0:
-            log(f"{i + 1}/{n_reps} replicates")
+        prog.step()
     return np.array(orders), np.array(nstar_fba)
 
 
@@ -250,12 +252,12 @@ def richness_sweep(ns, n_reps=100, seed=2, log=None):
     rng = np.random.default_rng(seed)
     M = len(exchanges)
     nstar_f = []
+    prog = Progress(n_reps, "richness", log)
     for i in range(n_reps):
         ex_order = [exchanges[j] for j in rng.permutation(M)]
         nstar_f.append(bisect_threshold(
             lambda n: grows_with_nutrients(model, ex_order[:n], exchanges), M))
-        if log is not None and (i + 1) % 10 == 0:
-            log(f"{i + 1}/{n_reps} replicates")
+        prog.step()
     return np.array(nstar_f)
 
 
@@ -273,6 +275,7 @@ def joint_sweep(ns, f_vals, phi_vals, n_reps=20, seed=3, log=None):
     f_vals, phi_vals = np.asarray(f_vals), np.asarray(phi_vals)
     rng = np.random.default_rng(seed)
     viable = np.zeros((len(f_vals), len(phi_vals)))
+    prog = Progress(n_reps, "joint", log)
     for i in range(n_reps):
         order = rng.permutation(N)
         ex_order = [exchanges[j] for j in rng.permutation(M)]
@@ -289,8 +292,7 @@ def joint_sweep(ns, f_vals, phi_vals, n_reps=20, seed=3, log=None):
 
             n_star = bisect_threshold(test, N)
             viable[a_] += np.floor(phi_vals * N + 1e-9) >= n_star
-        if log is not None:
-            log(f"{i + 1}/{n_reps} replicates")
+        prog.step()
     viable /= n_reps
     return viable
 

@@ -72,6 +72,7 @@ def targeted_sweep(ns, n_reps=20, seed=42, alpha=2.5, pareto_shape=2.0, log=None
     `ns` is the percfba.model.load() namespace (complete medium). Returns (metrics, nstar),
     nstar of shape (len(metrics), n_reps); phi* = nstar / len(ns.internal). Runs FBA."""
     from .model import grows_without, model_to_graph
+    from .progress import Progress
     from .sweeps import bisect_threshold
 
     model, internal = ns.model, ns.internal
@@ -80,12 +81,11 @@ def targeted_sweep(ns, n_reps=20, seed=42, alpha=2.5, pareto_shape=2.0, log=None
     metrics = list(scores)
     rng = np.random.default_rng(seed)
     nstar = np.zeros((len(metrics), n_reps), dtype=int)
+    prog = Progress(len(metrics) * n_reps, "targeted", log)
     for i, name in enumerate(metrics):
         for rep in range(n_reps):
             order = heavy_tail_removal_order(internal, scores[name], rng,
                                              alpha=alpha, pareto_shape=pareto_shape)
             nstar[i, rep] = bisect_threshold(lambda n: grows_without(model, order[: N - n]), N)
-            if log is not None:
-                log(f"  {name} rep {rep + 1}/{n_reps}: n* = {nstar[i, rep]} "
-                    f"(phi* = {nstar[i, rep] / N:.4f})")
+            prog.step(note=f"{name} rep {rep + 1}: phi* = {nstar[i, rep] / N:.4f}")
     return metrics, nstar
