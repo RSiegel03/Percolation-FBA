@@ -1,9 +1,9 @@
 """Centrality-targeted reaction removal (notebook cell C1, iML1515).
 
-Copied verbatim from MOCS1_Project_Percolation_Sims_iML.ipynb cell 36, by way of
-scripts/compute_targeted_iML1515.py, which uses them to write data/targeted_iML1515.npz.
-Only the imports changed: `reaction_nodes` comes from percfba.model (the same code as the
-notebook's cell 6).
+Copied verbatim from MOCS1_Project_Percolation_Sims_iML.ipynb cell 36 (centralities, removal
+order) and cell 37 (`targeted_sweep`, the loop). `python -m percfba.run targeted` writes its
+result to data/targeted_<model>.npz. Only the imports changed: `reaction_nodes` comes from
+percfba.model (the same code as the notebook's cell 6).
 """
 from __future__ import annotations
 
@@ -62,3 +62,30 @@ def heavy_tail_removal_order(rxn_ids, score_dict, rng, alpha=2.5, pareto_shape=2
     # Sampling all N items without replacement produces a weighted removal order
     perm_idx = rng.choice(len(rxn_ids), size=len(rxn_ids), replace=False, p=probs)
     return [rxn_ids[i] for i in perm_idx]
+
+
+# cell 37: the sweep loop (no plot). One rng for all metrics, created after the centralities,
+# drawn in the cell's order (metric, then replicate), so seed 42 / 20 reps reproduce C1.
+def targeted_sweep(ns, n_reps=20, seed=42, alpha=2.5, pareto_shape=2.0, log=None):
+    """Thresholds n* for removal orders biased toward high-centrality reactions.
+
+    `ns` is the percfba.model.load() namespace (complete medium). Returns (metrics, nstar),
+    nstar of shape (len(metrics), n_reps); phi* = nstar / len(ns.internal). Runs FBA."""
+    from .model import grows_without, model_to_graph
+    from .sweeps import bisect_threshold
+
+    model, internal = ns.model, ns.internal
+    N = len(internal)
+    scores = get_internal_centrality_scores(model_to_graph(model), internal)
+    metrics = list(scores)
+    rng = np.random.default_rng(seed)
+    nstar = np.zeros((len(metrics), n_reps), dtype=int)
+    for i, name in enumerate(metrics):
+        for rep in range(n_reps):
+            order = heavy_tail_removal_order(internal, scores[name], rng,
+                                             alpha=alpha, pareto_shape=pareto_shape)
+            nstar[i, rep] = bisect_threshold(lambda n: grows_without(model, order[: N - n]), N)
+            if log is not None:
+                log(f"  {name} rep {rep + 1}/{n_reps}: n* = {nstar[i, rep]} "
+                    f"(phi* = {nstar[i, rep] / N:.4f})")
+    return metrics, nstar

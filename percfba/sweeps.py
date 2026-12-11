@@ -15,8 +15,8 @@ notebooks' cells are identical apart from MODEL_ID and plotting):
     joint_sweep       cell B8   (f, phi) viability grid
 The only changes: notebook globals became arguments (`ns` is the `percfba.model.load()`
 namespace), `log` replaces print, and the plotting / mean-field / np.savez parts live in
-scripts/compute_sweeps.py. The RNG calls are in the notebook's order, so the same seed and
-n_reps reproduce the cached data/*.npz. C1 stays in scripts/compute_targeted_iML1515.py.
+percfba/run.py. The RNG calls are in the notebook's order, so the same seed and
+n_reps reproduce the cached data/*.npz. C1 is percfba.targeted.targeted_sweep.
 
 All of these run FBA (minutes to hours): never call them to test something. The model must
 be on the complete medium, as `percfba.model.load` leaves it.
@@ -194,7 +194,8 @@ def logistic_fit(grid, p):
 def essentiality(ns):
     """B3: essential internal reactions on the complete (E_complete) and reference minimal
     (E_minimal) medium, and essential exchanges on the complete medium (E_m).
-    Returns dict(E_complete, E_minimal, E_m)."""
+    Returns dict(E_complete, E_minimal, E_m) and the sorted reaction IDs behind each count
+    (ids_complete, ids_minimal, ids_m)."""
     from cobra.flux_analysis import single_reaction_deletion
 
     from .model import EPS, grows_with_nutrients
@@ -207,9 +208,14 @@ def essentiality(ns):
         model.medium = ns.ref_medium
         ko_min = single_reaction_deletion(model, reaction_list=internal)
     E_minimal = int((ko_min["growth"].fillna(0) < EPS).sum())
-    E_m = sum(not grows_with_nutrients(model, set(exchanges) - {rxn_id}, exchanges)
-              for rxn_id in exchanges)
-    return dict(E_complete=E_complete, E_minimal=E_minimal, E_m=E_m)
+    ids_m = [rxn_id for rxn_id in exchanges
+             if not grows_with_nutrients(model, set(exchanges) - {rxn_id}, exchanges)]
+
+    def ids(df):   # single_reaction_deletion's "ids" column holds one-element sets
+        return sorted(next(iter(i)) for i in df.loc[df["growth"].fillna(0) < EPS, "ids"])
+
+    return dict(E_complete=E_complete, E_minimal=E_minimal, E_m=len(ids_m),
+                ids_complete=ids(ko), ids_minimal=ids(ko_min), ids_m=sorted(ids_m))
 
 
 # ---------------------------------------------------------------- B4

@@ -19,6 +19,9 @@ Definitions (the ones that reproduce the paper's §4.1 numbers):
                        over all sources (exact, default) or `n_sources` sampled with
                        random.Random(seed).sample(list(G.nodes), n_sources)
 
+`structure_row` adds step-by-step reachability; `python -m percfba.run random-structure` calls
+it for every randomized network of the D3 ensemble.
+
 No FBA is run. `load_graph` needs cobra (anaconda base has it); `stats` needs only networkx.
 
     python -m percfba.network_stats textbook            # writes <PERCFBA_DATA or data>/network_stats_textbook.json
@@ -36,7 +39,7 @@ import numpy as np
 
 from percfba.model import model_to_graph
 from percfba.paths import DATA_DIR
-from percfba.randomize import flow_zones
+from percfba.randomize import flow_zones, step_by_step_reachability
 
 ZONES = ("scc", "source", "sink", "isolated")
 
@@ -96,6 +99,15 @@ def stats(G, n_sources=None, seed=42):
     )
     out.update({f"pct_{z}": 100 * len(zones[z]) / N for z in ZONES})
     return out
+
+
+def structure_row(G, protect, n_sources=None, seed=42):
+    """One row of the randomized-structure ensemble (D3): the numeric `stats` of G plus
+    step-by-step reachability from the exchanges (reach_pct, stuck_mets). Graph only, no FBA."""
+    row = {k: v for k, v in stats(G, n_sources, seed).items() if not isinstance(v, str)}
+    r = step_by_step_reachability(G, protect=protect)
+    row.update(reach_pct=r["reach_pct"], stuck_mets=r["stuck_mets_count"])
+    return row
 
 
 def main(argv=None):

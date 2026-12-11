@@ -19,8 +19,11 @@ import numpy as np
 
 from percfba.model import model_to_graph, reaction_nodes  # noqa: F401  (same code as cell 0)
 
-# cell 0: PROTECT_IML
+# cell 0: PROTECT_IML. PROTECT_CORE is the same choice for E. coli core (its ATPM and biomass
+# reactions; the cell used ("ATPM",), which rewires identically: objective nodes never move).
 PROTECT_IML = ("ATPM", "BIOMASS_Ec_iML1515_WT_75p37M")
+PROTECT_CORE = ("ATPM", "Biomass_Ecoli_core")
+PROTECT = {"textbook": PROTECT_CORE, "iML1515": PROTECT_IML}
 
 # cell 0: BASIC_HELPERS
 BASIC_HELPERS = {
@@ -183,6 +186,44 @@ def check_needed_biomass_metabolites(G, eps=1e-6):
             else:
                 missing.append(p)
     return {"bio_node": bio_node, "needed": needed, "made": made, "missing": missing, "growth": growth, "active_rxns": active_rxns}
+
+
+# Per-node data of the Random_Network_Comparisons cell 2 figure (fig07), moved here from
+# scripts/compute_random_structure.py: node classes for every panel plus the summary numbers.
+FIG_ZONES = ("scc", "source", "sink", "isolated")
+
+
+def figure_data(G, pos, nodes, protect=PROTECT_IML, biomass=True):
+    """Arrays fig07 draws for graph G: positions, undirected edges (node indices), flow-zone,
+    reachability and (with `biomass`, which runs FBA) biomass-precursor masks over `nodes`."""
+    idx = {n: i for i, n in enumerate(nodes)}
+
+    def mask(members):
+        a = np.zeros(len(nodes), dtype=bool)
+        a[[idx[n] for n in members]] = True
+        return a
+
+    U = G.to_undirected()
+    d = {"pos": np.array([pos[n] for n in nodes]),
+         "edges": np.array([(idx[u], idx[v]) for u, v in U.edges()], dtype=np.int32)}
+    z = flow_zones(G)
+    for k in FIG_ZONES:
+        d[f"zone_{k}"] = mask(z[k])
+        d[f"pct_{k}"] = 100 * len(z[k]) / G.number_of_nodes()
+    r = step_by_step_reachability(G, protect=protect)
+    for k in ("inputs", "reachable", "stuck"):
+        d[f"reach_{k}"] = mask(r[k])
+    d["reach_pct"], d["stuck_mets"] = r["reach_pct"], r["stuck_mets_count"]
+    d["objective"] = mask([n for n, dd in G.nodes(data=True)
+                           if dd["bipartite"] == 1 and dd["kind"] == "objective"])
+    if biomass:
+        info = check_needed_biomass_metabolites(G)
+        blocked = {rp for m in info["missing"] for rp in G.predecessors(m)}
+        d.update(bio_made=mask(info["made"]), bio_missing=mask(info["missing"]),
+                 bio_needed=mask(info["needed"]), bio_active=mask(info["active_rxns"]),
+                 bio_blocked=mask(blocked), growth=info["growth"])
+        d["missing_ids"] = [nodes[i] for i in np.flatnonzero(d["bio_missing"])]
+    return d
 
 
 # cell 0: the notebook's iML1515 source (it cached a local iML1515.json copy of the same model)

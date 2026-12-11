@@ -11,12 +11,13 @@ Every figure script does:
 from __future__ import annotations
 
 import os
-import subprocess
 from pathlib import Path
 
 import matplotlib as mpl
 import matplotlib.pyplot as plt
 from matplotlib.colors import LogNorm
+
+from percfba.paths import git_hash
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "out"
@@ -119,17 +120,6 @@ def panel_labels(axes, start: str = "a", x: float = -0.16, y: float = 1.02, **kw
                ha="left", va="bottom", **kw)
 
 
-def _git_hash() -> str:
-    try:
-        h = subprocess.check_output(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT,
-                                    stderr=subprocess.DEVNULL, text=True).strip()
-        dirty = subprocess.run(["git", "diff", "--quiet", "HEAD"], cwd=ROOT,
-                               stderr=subprocess.DEVNULL).returncode != 0
-        return h + ("-dirty" if dirty else "")
-    except Exception:
-        return "unknown"
-
-
 def save_fig(fig, name: str, target: str = "paper", inputs=(), formats=None) -> list[Path]:
     """Write out/<target>/<name>.<fmt> at the target's DPI with provenance metadata,
     plus a LOWRES_DPI copy in out/<target>/lowres/ (the tracked one).
@@ -137,7 +127,7 @@ def save_fig(fig, name: str, target: str = "paper", inputs=(), formats=None) -> 
     The only function that should write a figure file.
     """
     src = " ".join(os.path.relpath(p, ROOT) for p in map(str, inputs))
-    desc = f"git {_git_hash()}; inputs: {src or '-'}"
+    desc = f"git {git_hash()}; inputs: {src or '-'}"
     paths = []
     for outdir, dpi in [(OUT / target, DPI[target]), (OUT / target / "lowres", LOWRES_DPI)]:
         outdir.mkdir(parents=True, exist_ok=True)
