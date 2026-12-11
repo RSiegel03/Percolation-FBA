@@ -15,3 +15,7 @@ logs/
 graphify-out/
 CLAUDE.md
 
+
+# random-ensemble checkpoints (deleted after a successful run)
+data/*.partial.json
+data/*.partial.json.tmp

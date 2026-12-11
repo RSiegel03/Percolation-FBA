@@ -333,3 +333,12 @@ def classify_randomized_runs(G_base, protect, n_runs=5, label="", eps=1e-6, seed
         })
         prog.step()
     return records
+
+
+def classify_chunk(model_id, G_base, seeds):
+    """classify_randomized_runs for `seeds`, silently. percfba.run calls it in a fresh child
+    process per chunk: every seed leaves ~3-5 MB of native cobra/optlang/Gurobi memory behind
+    (iML1515; gc.collect() and disposing the Gurobi model do not free it), and only a process
+    exit returns it to the OS. Defined here, not in percfba.run, so it pickles by module name."""
+    return classify_randomized_runs(G_base, protect=PROTECT[model_id], seeds=[int(s) for s in seeds],
+                                    log=None)

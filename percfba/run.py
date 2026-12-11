@@ -39,6 +39,11 @@ Safety: an existing output file is never overwritten without --force. --check re
 and compares with the existing file, writing nothing. --dry-run prints the resolved settings
 and the output path, and loads nothing.
 
+random-ensemble runs its seeds in chunks of --chunk (default 25), each in a fresh child process
+(so the memory cobra/Gurobi leak per seed is returned when the child exits), and after each
+chunk saves the records so far to <out>.partial.json. Rerunning the same command resumes from
+that checkpoint; it is deleted once the .npz is written. Delete it by hand to start over.
+
 Environments: random-structure (without --layout) is graph-only and runs in anaconda base.
 Everything else imports cobra and solves LPs: run it in a fresh M3 process (Gurobi via the
 gurobipy wheel, license ~/gurobi.lic; anaconda base has only GLPK). From the repo root:
@@ -69,6 +74,7 @@ from percfba.progress import Progress
 SWEEPS = ("essentiality", "complexity", "richness", "joint", "mu", "targeted",
           "random-ensemble", "random-structure")
 FBA_REPS = 100                 # D10
+CHUNK = 25                     # random-ensemble: seeds per child process and per checkpoint
 N_NETWORKS = 1000              # random-ensemble / random-structure
 SEED = {"complexity": 1, "richness": 2, "joint": 3, "targeted": 42,
         "random-ensemble": 0, "random-structure": 0}
@@ -97,6 +103,7 @@ APPLIES = {
     "alpha": {"targeted"}, "pareto_shape": {"targeted"},
     "n_sources": {"random-structure"}, "path_seed": {"random-structure"},
     "layout": {"random-structure"}, "no_biomass": {"random-structure"},
+    "chunk": {"random-ensemble"},
     "check": SWEEPS[1:],
 }
 
@@ -156,6 +163,10 @@ def build_parser():
     g.add_argument("--no-biomass", action="store_true",
                    help="--layout without the biomass-precursor FBA check")
 
+    g = ap.add_argument_group("random-ensemble")
+    g.add_argument("--chunk", type=int, default=CHUNK,
+                   help=f"seeds per child process and per checkpoint (default {CHUNK})")
+
     g = ap.add_argument_group("output")
     g.add_argument("--out", help="file name in the data folder (default: as in the table above)")
     g.add_argument("--force", action="store_true", help="overwrite an existing output file")
@@ -189,6 +200,8 @@ def parse_args(argv=None):
         ap.error("--no-biomass needs --layout")
     if args.check and args.force:
         ap.error("--check and --force exclude each other")
+    if args.chunk < 1:
+        ap.error("--chunk must be >= 1")
     if args.n_reps is not None and args.n_reps < 1:
         ap.error("--n-reps must be >= 1")
     return args
@@ -259,6 +272,7 @@ def resolve(args):
         r["n_reps"] = args.n_reps or N_NETWORKS
         r["seed"] = SEED[s] if args.seed is None else args.seed
         r["models"] = ["textbook", "iML1515"] if mid == "both" else [mid]
+        r["chunk"] = args.chunk
         name = f"random_ensemble_{r['n_reps']}.npz"
     elif s == "random-structure":
         r["seed"] = SEED[s] if args.seed is None else args.seed
@@ -505,22 +519,85 @@ def run_targeted(r, ns):
 
 
 # ---------------------------------------------------------------- random networks
+def checkpoint_path(r):
+    return r["out"].with_name(r["out"].stem + ".partial.json")
+
+
+def _ckpt_settings(r):
+    """What the records depend on; a checkpoint with other settings is never resumed."""
+    return dict(seed=int(r["seed"]), n_reps=int(r["n_reps"]), models=list(r["models"]))
+
+
+def _load_ckpt(path, settings):
+    if not path.exists():
+        return {}
+    with open(path) as f:
+        ck = json.load(f)
+    if ck["settings"] != settings:
+        raise SystemExit(f"{path} holds a run with other settings ({ck['settings']}, now "
+                         f"{settings}); delete it to start over")
+    log(f"checkpoint {path}: " + ", ".join(f"{k} {len(v)} seeds" for k, v in ck["records"].items()))
+    return ck["records"]
+
+
+def _save_ckpt(path, settings, records):
+    """Write via a temporary file and os.replace, so a crash mid-write keeps the last checkpoint."""
+    tmp = path.with_name(path.name + ".tmp")
+    with open(tmp, "w") as f:
+        json.dump({"settings": settings, "records": records}, f)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, path)
+
+
 def run_random_ensemble(r):
-    """Random nb cell 4 (classify_randomized_runs) for seeds seed..seed+n-1, per model."""
+    """Random nb cell 4 (classify_randomized_runs) for seeds seed..seed+n-1, per model.
+
+    Seeds run in chunks of r["chunk"], each chunk in a fresh spawned child process
+    (randomize.classify_chunk), and the records are checkpointed after every chunk."""
+    import multiprocessing as mp
     from percfba import randomize as rz
     from percfba.network_stats import load_graph
     import cobra
 
     short = {"textbook": "core", "iML1515": "iml"}
-    seeds = np.arange(r["seed"], r["seed"] + r["n_reps"])
-    res = dict(seeds=seeds, categories=np.array(["grows", "fails Sv = 0 only", "fails missing path"]),
+    seeds = [int(s) for s in range(r["seed"], r["seed"] + r["n_reps"])]
+    out_dir = r["out"].parent
+    out_dir.mkdir(parents=True, exist_ok=True)
+    ck, settings = checkpoint_path(r), _ckpt_settings(r)
+    done = _load_ckpt(ck, settings)
+    ctx = mp.get_context("spawn")      # a clean child: no Gurobi state copied from this process
+
+    res = dict(seeds=np.array(seeds), categories=np.array(["grows", "fails Sv = 0 only", "fails missing path"]),
                source="percfba.run random-ensemble (classify_randomized_runs, Random nb cell 4)")
     for mid in r["models"]:
-        G, name = load_graph(mid), short[mid]
-        log(f"{name}: {G.number_of_nodes()} nodes, {G.number_of_edges()} edges; seeds "
-            f"{seeds[0]}..{seeds[-1]}")
-        recs = rz.classify_randomized_runs(G, protect=rz.PROTECT[mid], n_runs=len(seeds),
-                                           label=name, seeds=seeds.tolist(), log=log)
+        name = short[mid]
+        recs = done.setdefault(name, [])
+        todo = seeds[len(recs):]
+        if todo:
+            G = load_graph(mid)
+            log(f"{name}: {G.number_of_nodes()} nodes, {G.number_of_edges()} edges; seeds "
+                f"{todo[0]}..{todo[-1]}" + (f" (resuming; {len(recs)} in checkpoint)" if recs else "")
+                + f"; {r['chunk']} per child process")
+            prog = Progress(len(todo), f"[{name}] seeds", log)
+            pool = ctx.Pool(processes=1, maxtasksperchild=1)
+            try:
+                for i in range(0, len(todo), r["chunk"]):
+                    chunk = todo[i:i + r["chunk"]]
+                    recs.extend(pool.apply(rz.classify_chunk, (mid, G, chunk)))
+                    _save_ckpt(ck, settings, done)
+                    prog.step(len(chunk))
+                pool.close()
+            except BaseException:
+                pool.terminate()
+                raise
+            finally:
+                pool.join()
+            del G
+        else:
+            log(f"{name}: all {len(recs)} seeds in checkpoint")
+        if [x["seed"] for x in recs] != seeds:
+            raise SystemExit(f"{name}: checkpoint seeds do not match {seeds[0]}..{seeds[-1]}")
         cat = np.array([rz.OUTCOME_CATS.index(x["plain_cat"]) for x in recs], dtype=np.int8)
         res.update({f"{name}_cat": cat,
                     f"{name}_missing_sv0": np.array([x["missing_strict"] for x in recs], dtype=np.int16),
@@ -626,7 +703,11 @@ def main(argv=None):
         res = {"essentiality": run_essentiality, "complexity": run_complexity,
                "richness": run_richness, "joint": run_joint, "mu": run_mu,
                "targeted": run_targeted}[s](r, ns)
-    return finish(args, r, res, stamps(argv, solver))
+    rc = finish(args, r, res, stamps(argv, solver))
+    if s == "random-ensemble" and rc == 0:
+        checkpoint_path(r).unlink(missing_ok=True)
+        log(f"removed checkpoint {checkpoint_path(r)}")
+    return rc
 
 
 if __name__ == "__main__":
