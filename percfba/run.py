@@ -69,7 +69,7 @@ from datetime import datetime, timezone
 import numpy as np
 
 from percfba import paths
-from percfba.progress import Progress
+from percfba.progress import Progress, log
 
 SWEEPS = ("essentiality", "complexity", "richness", "joint", "mu", "targeted",
           "random-ensemble", "random-structure")
@@ -106,13 +106,6 @@ APPLIES = {
     "chunk": {"random-ensemble"},
     "check": SWEEPS[1:],
 }
-
-T0 = time.time()
-
-
-def log(msg):
-    print(f"[{time.time() - T0:8.1f}s] {msg}", flush=True)
-
 
 # ---------------------------------------------------------------- arguments
 def build_parser():
@@ -359,11 +352,11 @@ def mean_field_inputs(ns):
     from percfba import meanfield as mf
     from percfba.model import model_to_graph
 
-    d = mf.degree_pmfs(model_to_graph(ns.model), ns.model, ns.internal, ns.exchanges,
-                       ns.objective_ids)
-    if d["k"] != mf.K_PRECURSORS[ns.model_id]:
-        log(f"WARNING: k = {d['k']}, K_PRECURSORS says {mf.K_PRECURSORS[ns.model_id]}")
-    log(f"mean field: f_supplied {d['f_supplied']:.3f}, k {d['k']}")
+    d = mf.degree_stats(model_to_graph(ns.model), ns.model, ns.internal, ns.exchanges,
+                        ns.objective_ids)
+    if d.n_precursors != mf.K_PRECURSORS[ns.model_id]:
+        log(f"WARNING: k = {d.n_precursors}, K_PRECURSORS says {mf.K_PRECURSORS[ns.model_id]}")
+    log(f"mean field: f_supplied {d.f_supplied:.3f}, k {d.n_precursors}")
     return d
 
 
@@ -396,7 +389,7 @@ def run_complexity(r, ns):
     d = mean_field_inputs(ns)
     N, phis = len(ns.internal), np.linspace(*r["phi"])
     orders, nstar_fba = complexity_sweep(ns, n_reps=r["n_reps"], seed=r["seed"], log=log)
-    S_mf, phi_c_mf = mf.mean_field_curve(phis, d["f_supplied"], d["emp_sub_pmf"], d["emp_prod_pmf"])
+    S_mf, phi_c_mf = mf.complexity_curve(phis, d.f_supplied, d.substrate_pmf, d.producer_pmf)
     phi_star = nstar_fba / N
     log(f"FBA phi* mean {phi_star.mean():.3f} width {phi_star.std():.3f}; mean-field phi_c {phi_c_mf}")
     if phi_c_mf is not None:
@@ -417,9 +410,9 @@ def run_richness(r, ns):
     d = mean_field_inputs(ns)
     M, fs = len(ns.exchanges), np.linspace(*r["f"])
     nstar_f = richness_sweep(ns, n_reps=r["n_reps"], seed=r["seed"], log=log)
-    S_mf_f, _ = mf.mean_field_f_curve(fs * d["f_supplied"], 1.0, d["emp_sub_pmf"], d["emp_prod_pmf"])
+    S_mf_f, _ = mf.supply_curve(fs * d.f_supplied, 1.0, d.substrate_pmf, d.producer_pmf)
     log(f"FBA f* mean {(nstar_f / M).mean():.3f} width {(nstar_f / M).std():.3f}; "
-        f"mean-field f_c {mf.f_c(fs, S_mf_f)}")
+        f"mean-field f_c {mf.critical_richness(fs, S_mf_f)}")
     return dict(fs=fs, nstar_f=nstar_f, S_mf_f=S_mf_f, M=M, E_m=ess["E_m"],
                 n_reps=r["n_reps"], seed=r["seed"])
 
@@ -431,8 +424,8 @@ def run_joint(r, ns):
     d = mean_field_inputs(ns)
     f_vals, phi_vals = np.linspace(*r["f"]), np.linspace(*r["phi"])
     viable = joint_sweep(ns, f_vals, phi_vals, n_reps=r["n_reps"], seed=r["seed"], log=log)
-    mf_grid = mf.mean_field_grid(phi_vals, f_vals, d["f_supplied"], d["emp_sub_pmf"],
-                                 d["emp_prod_pmf"], d["k"])
+    mf_grid = mf.p_grow_meanfield_grid(phi_vals, f_vals, d.f_supplied, d.substrate_pmf,
+                                       d.producer_pmf, d.n_precursors)
     log(f"viable: {(viable > 0).sum()} of {viable.size} grid points grow in some replicate")
     return dict(f_vals=f_vals, phi_vals=phi_vals, viable=viable, mf=mf_grid,
                 n_reps=r["n_reps"], seed=r["seed"])

@@ -21,7 +21,7 @@ import matplotlib.pyplot as plt
 from scipy import stats
 
 from percfba import style, paths  # noqa: E402
-from percfba.meanfield import K_PRECURSORS, phi_c  # noqa: E402
+from percfba.meanfield import K_PRECURSORS, critical_complexity  # noqa: E402
 from percfba.sweeps import wilson, p_grow  # noqa: E402
 
 MODELS = ["textbook", "iML1515"]
@@ -44,7 +44,7 @@ def load(m):
     r = dict(m=m, N=N, E=E, k=k, n_reps=len(nstar), phi_star=nstar / N, xlim=(x0, x1),
              phis=phis, P=P, ci=wilson(P, len(nstar)),
              S=np.interp(phis, d["phis"], d["S_mf"]),
-             phi_c_mf=phi_c(d["phis"], d["S_mf"]))
+             phi_c_mf=critical_complexity(d["phis"], d["S_mf"]))
     # null: phi* is the position of the last essential reaction in a random order -> Beta(E, 1)
     r["null_mean"] = E / (E + 1)
     r["null_sd"] = np.sqrt(E / ((E + 1) ** 2 * (E + 2)))

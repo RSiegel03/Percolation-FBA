@@ -1,4 +1,5 @@
-"""Replicate progress for sweep logs, and a watcher for the logs of a running sweep.
+"""Logging for long runs: a timestamped `log()`, a replicate progress bar, and a watcher
+for the logs of a running sweep.
 
 The sweeps write to log files (nohup), so the bar is one plain line per milestone instead of a
 redrawn terminal bar:
@@ -15,6 +16,15 @@ import time
 from pathlib import Path
 
 BAR = re.compile(r"\s(\d+)/(\d+)\s+(\d+)% \[")
+_START = time.time()
+
+
+def log(message: str) -> None:
+    """Print `message` after the seconds since this module was imported, e.g. `[   12.3s] done`.
+
+    Flushes at once so that logs written through nohup show progress while a sweep runs.
+    """
+    print(f"[{time.time() - _START:8.1f}s] {message}", flush=True)
 
 
 def _dur(s):

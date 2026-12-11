@@ -5,6 +5,11 @@ per-seed results were typed into MOCS1_Project_Random_Network_Comparisons.ipynb
 (cell 6, now on the archive branch) as Python lists. Those lists are copied verbatim
 into data/random_ensemble_1000_lists.json; this script reads them (no FBA) and saves
 them as arrays. To rerun the sweep itself: python -m percfba.run random-ensemble --model both.
+tests/test_random_ensemble.py checks the lists and the output against the notebook's counts.
+
+Since bc2ef70, data/random_ensemble_1000.npz is the full BiGG rerun from percfba.run (same
+per-seed arrays, plus *_mu_strict and run stamps), so this script refuses to overwrite an
+existing file unless given --force.
 
 Keys written:
   iml_cat            int8[1000]  0 grows, 1 fails Sv = 0 only (waste buildup),
@@ -21,6 +26,7 @@ Keys written:
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -31,24 +37,23 @@ OUT = ROOT / "data" / "random_ensemble_1000.npz"
 N_RUNS = 1000
 CATEGORIES = ["grows", "fails Sv = 0 only", "fails missing path"]
 
-# Counts the notebook printed from these lists (cell 6 output); checked below.
-EXPECTED_COUNTS = [247, 394, 359]
+
+def read_list(lists: dict, key: str) -> np.ndarray:
+    """One SAVED_1000_* list as an int array; raises ValueError unless it has N_RUNS entries."""
+    a = np.array(lists[key], dtype=int)
+    if a.shape != (N_RUNS,):
+        raise ValueError(f"{key} in {LISTS.name} has shape {a.shape}; expected ({N_RUNS},)")
+    return a
 
 
-def main():
+def main() -> None:
+    if OUT.exists() and "--force" not in sys.argv[1:]:
+        sys.exit(f"{OUT.name} exists (the percfba.run rerun); pass --force to replace it")
     lists = json.loads(LISTS.read_text())
-    cat = np.array(lists["SAVED_1000_CAT_IDX"], dtype=int)
-    paths = np.array(lists["SAVED_1000_MISSING_PATHS"], dtype=int)
-    sv0 = np.array(lists["SAVED_1000_MISSING_SV0"], dtype=int)
-
-    for name, a in [("cat", cat), ("paths", paths), ("sv0", sv0)]:
-        assert a.shape == (N_RUNS,), (name, a.shape)
-    assert set(np.unique(cat)) <= {0, 1, 2}
+    cat = read_list(lists, "SAVED_1000_CAT_IDX")
+    paths = read_list(lists, "SAVED_1000_MISSING_PATHS")
+    sv0 = read_list(lists, "SAVED_1000_MISSING_SV0")
     counts = np.bincount(cat, minlength=3).tolist()
-    assert counts == EXPECTED_COUNTS, counts
-    # consistency: growing runs miss nothing; "paths only" can never miss more than strict
-    assert (sv0[cat == 0] == 0).all() and (paths[cat == 0] == 0).all()
-    assert (paths <= sv0).all()
 
     zeros = np.zeros(N_RUNS, dtype=np.int16)
     np.savez_compressed(

@@ -24,7 +24,7 @@ from matplotlib.lines import Line2D
 from scipy.stats import zipfian
 
 from percfba import style  # noqa: E402
-from percfba.meanfield import SYNTHETIC_SUB_PMF, mean_field, mean_field_curve, pgf  # noqa: E402
+from percfba.meanfield import SYNTHETIC_SUB_PMF, solve, complexity_curve, pgf  # noqa: E402
 
 K_TARGETS = 20                                 # A3: independent biomass precursors
 N_ZIPF = 50                                    # A3: max producers per metabolite
@@ -54,9 +54,9 @@ def load():
     curves = {}
     for alpha in ALPHAS:
         for f, _ in F_STYLES:
-            curves[alpha, f] = mean_field_curve(PHIS, f, SYNTHETIC_SUB_PMF, prod_pmf(alpha))
+            curves[alpha, f] = complexity_curve(PHIS, f, SYNTHETIC_SUB_PMF, prod_pmf(alpha))
     G_R, G_M = pgf(SYNTHETIC_SUB_PMF), pgf(prod_pmf(ALPHA_MAP))
-    S_pd = np.array([[mean_field(p, f, G_R, G_M)[0] for p in PHI_GRID] for f in F_GRID])
+    S_pd = np.array([[solve(p, f, G_R, G_M)[0] for p in PHI_GRID] for f in F_GRID])
     return dict(curves=curves, S_pd=S_pd)
 
 

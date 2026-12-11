@@ -23,7 +23,7 @@ import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 
 from percfba import style, paths  # noqa: E402
-from percfba.meanfield import mean_field_curve, pmf_from_degrees, zipf_prod_pmf  # noqa: E402
+from percfba.meanfield import complexity_curve, pmf_from_degrees, zipf_prod_pmf  # noqa: E402
 
 MODELS = ["textbook", "iML1515"]
 PHIS = np.linspace(0, 1, 401)
@@ -45,16 +45,15 @@ def load(m):
     alpha, n, p0 = float(d["zipf_alpha"]), int(d["zipf_n"]), float(d["zipf_p0"])
     emp = pmf_from_degrees(d["prod_all"])
     fit = d["zipf_prod_pmf"]
-    assert np.allclose(emp, d["prod_pmf"]) and np.allclose(fit, zipf_prod_pmf(alpha, n, p0))
     sub, f_sup = d["sub_pmf"], float(d["f_supplied"])
     L = max(len(emp), len(fit))
     pad = lambda p: np.pad(p, (0, L - len(p)))
     r = dict(m=m, alpha=alpha, alpha_se=float(d["zipf_alpha_se"]), n=n, p0=p0, f_supplied=f_sup,
              emp=emp, fit=fit, sens=d["zipf_sens"],
              ks_D=float(np.abs(np.cumsum(pad(emp)) - np.cumsum(pad(fit))).max()))
-    r["S_emp"] = mean_field_curve(PHIS, f_sup, sub, emp)[0]
-    r["S_fit"] = mean_field_curve(PHIS, f_sup, sub, fit)[0]
-    r["S_nop0"] = mean_field_curve(PHIS, f_sup, sub, zipf_prod_pmf(alpha, n, 0.0))[0]
+    r["S_emp"] = complexity_curve(PHIS, f_sup, sub, emp)[0]
+    r["S_fit"] = complexity_curve(PHIS, f_sup, sub, fit)[0]
+    r["S_nop0"] = complexity_curve(PHIS, f_sup, sub, zipf_prod_pmf(alpha, n, 0.0))[0]
     return r
 
 

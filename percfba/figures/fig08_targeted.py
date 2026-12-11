@@ -34,7 +34,9 @@ def load():
     dt = np.load(paths.data("targeted_iML1515.npz"))
     du = np.load(paths.data("complexity_iML1515.npz"))
     N = int(dt["N"])
-    assert N == int(du["N"]), (N, int(du["N"]))
+    if N != int(du["N"]):
+        raise ValueError(f"targeted_iML1515.npz has N = {N} internal reactions but "
+                         f"complexity_iML1515.npz has N = {int(du['N'])}; both must come from one model")
     phis = np.linspace(*XLIM, 1001)  # fine grid: P_grow is exact from the thresholds
     rules = [("uniform", "uniform random", du["nstar_fba"])]
     rules += [(*RULES[str(m)], ns) for m, ns in zip(dt["metrics"], dt["nstar"])]

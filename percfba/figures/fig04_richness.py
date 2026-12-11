@@ -14,7 +14,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 
 from percfba import style, paths  # noqa: E402
-from percfba.meanfield import K_PRECURSORS, f_c  # noqa: E402
+from percfba.meanfield import K_PRECURSORS, critical_richness  # noqa: E402
 from percfba.sweeps import wilson, p_grow  # noqa: E402
 
 MODELS = ["textbook", "iML1515"]
@@ -36,7 +36,7 @@ def load(m):
     return dict(m=m, M=M, E_m=E_m, k=k, n_reps=len(nstar), f_star=nstar / M,
                 fs=fs, P=P, ci=wilson(P, len(nstar)),
                 S=np.interp(fs, d["fs"], S),
-                f_c_mf=f_c(d["fs"], S))
+                f_c_mf=critical_richness(d["fs"], S))
 
 
 def report(r):

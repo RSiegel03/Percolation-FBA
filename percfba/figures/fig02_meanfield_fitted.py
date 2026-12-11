@@ -24,7 +24,7 @@ import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 
 from percfba import style, paths  # noqa: E402
-from percfba.meanfield import SYNTHETIC_SUB_PMF, mean_field, mean_field_curve, pgf  # noqa: E402
+from percfba.meanfield import SYNTHETIC_SUB_PMF, solve, complexity_curve, pgf  # noqa: E402
 
 MODELS = ["textbook", "iML1515"]
 PHIS = np.linspace(0, 1, 401)
@@ -45,11 +45,11 @@ def load(m):
     r = dict(m=m, k=int(d["k"]), alpha=float(d["zipf_alpha"]), alpha_se=float(d["zipf_alpha_se"]),
              n=int(d["zipf_n"]), p0=float(d["zipf_p0"]), f_supplied=f_sup)
     r["f_styles"] = list(zip([0.05, 0.10, round(f_sup, 3)], F_LS))
-    r["curves"] = {f: (mean_field_curve(PHIS, f, sub, prod)[0],
-                       mean_field_curve(PHIS, f, SYNTHETIC_SUB_PMF, prod)[0])
+    r["curves"] = {f: (complexity_curve(PHIS, f, sub, prod)[0],
+                       complexity_curve(PHIS, f, SYNTHETIC_SUB_PMF, prod)[0])
                    for f, _ in r["f_styles"]}
     G_R, G_M = pgf(sub), pgf(prod)
-    r["S_pd"] = np.array([[mean_field(p, f, G_R, G_M)[0] for p in PHI_GRID] for f in F_GRID])
+    r["S_pd"] = np.array([[solve(p, f, G_R, G_M)[0] for p in PHI_GRID] for f in F_GRID])
     return r
 
 

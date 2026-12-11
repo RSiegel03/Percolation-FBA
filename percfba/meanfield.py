@@ -1,35 +1,69 @@
-"""Mean-field AND-OR percolation, empirical degree pmfs and the Zipf producer fit.
+"""Mean-field AND-OR percolation on a metabolic network (paper §3.2).
 
-Copied from MOCS1_Project_Percolation_Sims_{ECcore,iML}.ipynb cells A2, B2 (cell 10)
-and B2c. The only change: B2's cell body is wrapped in `degree_pmfs()`.
-Needs only numpy and scipy.
+A reaction works if it is present AND all its substrates are available; a metabolite is
+available if it is supplied OR any of its producers works. On a random network with given
+degree distributions this gives two fixed-point equations (paper Eqs. 1-2):
+
+    y = phi * G_R(x)                         reaction availability
+    x = f + (1 - f) * [1 - G_M(1 - y)]       metabolite availability
+
+where phi is the complexity, f the supplied fraction of metabolites, and G_R, G_M the
+generating functions of substrates per reaction and producers per metabolite. Iterating
+from x = f follows the branch that grows outward from the nutrients; at the fixed point
+the producible fraction S equals x, and S^k is the probability that all k biomass
+precursors are producible.
+
+The module also measures the degree distributions of a real network (`degree_stats`) and
+fits a zero-inflated Zipf law to producers per metabolite (`fit_zipf`). Needs only numpy
+and scipy, except `degree_stats`, which takes a networkx graph and a COBRA model.
+Reads and writes no files.
 """
 from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Callable, NamedTuple, Sequence
 
 import numpy as np
 from scipy.optimize import minimize_scalar
 from scipy.stats import zipfian
 
-# ---------------------------------------------------------------- A2
-# Analytical (mean-field) AND-OR percolation
-# y = phi * G_R(x)                       reaction works: present AND all substrates available
-# x = f + (1 - f) * [1 - G_M(1 - y)]     metabolite available: supplied OR any producer works
-# Iterate from x = f (the branch reachable by growing from the nutrients).
-# At the fixed point the producible fraction S equals x.
-
-def pmf_from_degrees(degrees):
-    """Degree samples -> pmf array indexed by degree."""
-    d = np.bincount(np.asarray(degrees, int))
-    return d / d.sum()
+Pgf = Callable[[float], float]
 
 
-def pgf(pmf):
-    """Generating function G(z) = sum_k pmf[k] z^k. k is the degree value per discrete value, z is the degree to evaluate"""
-    c = np.asarray(pmf, float)[::-1] / np.sum(pmf)
-    return lambda z: np.polyval(c, z)
+class FixedPoint(NamedTuple):
+    producible_fraction: float       # S = x at the fixed point
+    reaction_availability: float     # y at the fixed point
 
 
-def mean_field(phi, f, G_R, G_M, tol=1e-12, max_iter=100_000):
+class Curve(NamedTuple):
+    producible_fraction: np.ndarray  # S on the grid
+    critical: float | None           # steepest point of S (phi_c or f_c), None if no jump
+
+
+def pmf_from_degrees(degrees: Sequence[int]) -> np.ndarray:
+    """Probability mass function of non-negative integer degrees, indexed by degree."""
+    counts = np.bincount(np.asarray(degrees, int))
+    return counts / counts.sum()
+
+
+def pgf(pmf: Sequence[float]) -> Pgf:
+    """Probability generating function G(z) = sum_k pmf[k] z^k of a pmf indexed by k."""
+    coefficients = np.asarray(pmf, float)[::-1] / np.sum(pmf)
+    return lambda z: np.polyval(coefficients, z)
+
+
+def solve(complexity: float, supplied: float, G_R: Pgf, G_M: Pgf,
+          tol: float = 1e-12, max_iter: int = 100_000) -> FixedPoint:
+    """Fixed point of the mean-field equations (paper Eqs. 1-2), iterated from x = f.
+
+    Parameters
+    ----------
+    complexity : phi, fraction of reactions present, in [0, 1].
+    supplied : f, fraction of metabolites supplied as nutrients, in [0, 1].
+    G_R, G_M : generating functions of substrates per reaction and producers per metabolite.
+    tol : stop when x changes by less than this between iterations.
+    """
+    phi, f = complexity, supplied
     x = f
     for _ in range(max_iter):
         y = phi * G_R(x)
@@ -37,12 +71,17 @@ def mean_field(phi, f, G_R, G_M, tol=1e-12, max_iter=100_000):
         if abs(x_new - x) < tol:
             break
         x = x_new
-    return x_new, y    # (S, y)
+    return FixedPoint(x_new, y)
 
 
-def mean_field_trajectory(phi, f, G_R, G_M, tol=1e-12, max_iter=100_000):
-    """All iterates x_0 = f, x_1, ... x_T. x_t = P(metabolite makeable by a
-    synthesis tree at most t reaction layers deep)."""
+def trajectory(complexity: float, supplied: float, G_R: Pgf, G_M: Pgf,
+               tol: float = 1e-12, max_iter: int = 100_000) -> np.ndarray:
+    """All iterates x_0 = f, x_1, ..., x_T of `solve`.
+
+    x_t is the probability that a metabolite can be made by a synthesis tree at most
+    t reaction layers deep.
+    """
+    phi, f = complexity, supplied
     xs = [f]
     for _ in range(max_iter):
         xs.append(f + (1 - f) * (1 - G_M(1 - phi * G_R(xs[-1]))))
@@ -51,138 +90,176 @@ def mean_field_trajectory(phi, f, G_R, G_M, tol=1e-12, max_iter=100_000):
     return np.array(xs)
 
 
-def convergence_depth(xs, frac=0.01):
-    """Steps until x_t is within frac of the way to the fixed point
-    (tolerance-independent version of 'number of iterations')."""
+def convergence_depth(xs: np.ndarray, frac: float = 0.01) -> int:
+    """Iterations until x_t is within `frac` of the way to the fixed point.
+
+    Unlike the raw iteration count, this does not depend on the solver tolerance.
+    """
     gap = xs[-1] - xs
     return int(np.argmax(gap <= frac * max(gap[0], 1e-300)))
 
 
-def steepest_point(xs, S):
-    """Threshold of S(x) on a sweep grid: the steepest point of S.
+def steepest_point(grid: Sequence[float], S: Sequence[float]) -> float | None:
+    """Threshold of S on a grid: where S rises most steeply (decision D2).
 
-    Returns xs[i + 1] for the interval i with the largest discrete slope
-    dS/dx = diff(S) / diff(xs) (the right end of the step, as in notebook B4), or None
-    when that slope has no interior peak (the steepest interval is the first or last
-    one, so S has no jump inside the sweep range).
+    Returns grid[i + 1] for the interval i with the largest slope diff(S) / diff(grid),
+    i.e. the right end of the step, as notebook B4 did. Returns None when the steepest
+    interval is the first or the last one, because then S has no jump inside the grid.
     """
-    xs, S = np.asarray(xs, float), np.asarray(S, float)
-    slope = np.diff(S) / np.diff(xs)
+    grid, S = np.asarray(grid, float), np.asarray(S, float)
+    slope = np.diff(S) / np.diff(grid)
     i = int(np.argmax(slope))
     if i == 0 or i == len(slope) - 1:
         return None
-    return float(xs[i + 1])
+    return float(grid[i + 1])
 
 
-def phi_c(phis, S):
-    """Mean-field complexity threshold phi_c: steepest point of S(phi), or None."""
-    return steepest_point(phis, S)
+def critical_complexity(complexity_grid: Sequence[float], S: Sequence[float]) -> float | None:
+    """Mean-field complexity threshold phi_c: the steepest point of S(phi), or None."""
+    return steepest_point(complexity_grid, S)
 
 
-def f_c(fs, S):
-    """Mean-field richness threshold f_c: steepest point of S(f), or None."""
-    return steepest_point(fs, S)
+def critical_richness(richness_grid: Sequence[float], S: Sequence[float]) -> float | None:
+    """Mean-field richness threshold f_c: the steepest point of S(f), or None."""
+    return steepest_point(richness_grid, S)
 
 
-def mean_field_curve(phis, f, sub_pmf, prod_pmf):
-    """S(phi) on a grid at fixed f, plus the threshold phi_c(phis, S) (None if no interior peak)."""
-    G_R, G_M = pgf(sub_pmf), pgf(prod_pmf)
-    S = np.array([mean_field(p, f, G_R, G_M)[0] for p in phis])
-    return S, phi_c(phis, S)
+def complexity_curve(complexity_grid: Sequence[float], supplied: float,
+                     substrate_pmf: Sequence[float], producer_pmf: Sequence[float]) -> Curve:
+    """Producible fraction S(phi) at a fixed supplied fraction, and its threshold phi_c."""
+    G_R, G_M = pgf(substrate_pmf), pgf(producer_pmf)
+    S = np.array([solve(phi, supplied, G_R, G_M).producible_fraction for phi in complexity_grid])
+    return Curve(S, critical_complexity(complexity_grid, S))
 
 
-def mean_field_f_curve(fs, phi, sub_pmf, prod_pmf):
-    """S(f) on a grid at fixed phi, plus the threshold f_c(fs, S) (None if no interior peak)."""
-    G_R, G_M = pgf(sub_pmf), pgf(prod_pmf)
-    S = np.array([mean_field(phi, f, G_R, G_M)[0] for f in fs])
-    return S, f_c(fs, S)
+def supply_curve(supplied_grid: Sequence[float], complexity: float,
+                 substrate_pmf: Sequence[float], producer_pmf: Sequence[float]) -> Curve:
+    """Producible fraction S over a grid of supplied fractions at a fixed complexity.
+
+    The returned threshold is taken on `supplied_grid`. For a richness sweep, pass
+    richness * f_supplied as the grid and call `critical_richness` on the richness grid.
+    """
+    G_R, G_M = pgf(substrate_pmf), pgf(producer_pmf)
+    S = np.array([solve(complexity, f, G_R, G_M).producible_fraction for f in supplied_grid])
+    return Curve(S, critical_richness(supplied_grid, S))
 
 
-def mean_field_grid(phi_vals, f_vals, f_supplied, sub_pmf, prod_pmf, k):
-    """B8: mean-field S^k on the (f, phi) grid, shape (len(f_vals), len(phi_vals)).
-    Richness f supplies the fraction f * f_supplied of metabolites."""
-    G_R, G_M = pgf(sub_pmf), pgf(prod_pmf)
-    return np.array([[mean_field(p, f * f_supplied, G_R, G_M)[0] ** k for p in phi_vals]
-                     for f in f_vals])
+def p_grow_meanfield_grid(complexity_grid: Sequence[float], richness_grid: Sequence[float],
+                          f_supplied: float, substrate_pmf: Sequence[float],
+                          producer_pmf: Sequence[float], n_precursors: int) -> np.ndarray:
+    """Mean-field growth probability S^k on the joint (richness, complexity) grid (Fig. 5).
+
+    Richness f supplies the fraction f * f_supplied of metabolites.
+    Returns an array of shape (len(richness_grid), len(complexity_grid)).
+    """
+    G_R, G_M = pgf(substrate_pmf), pgf(producer_pmf)
+    return np.array([[solve(phi, f * f_supplied, G_R, G_M).producible_fraction ** n_precursors
+                      for phi in complexity_grid] for f in richness_grid])
 
 
-# A3 / B2d: example substrate pmf. 0% rxns have 0 substrates, 30% have 1, 50% have 2, 20% have 3
+# Illustrative substrate pmf for Figs. 1-2: 30 % of reactions have one substrate,
+# 50 % two and 20 % three.
 SYNTHETIC_SUB_PMF = np.array([0, .3, .5, .2])
 
-# ---------------------------------------------------------------- B2 (cell 10)
-# Currency metabolites are treated as always available (proposal assumption),
-# so they are dropped from substrate counts and from the metabolite set.
+# Currency metabolites are treated as always available (proposal assumption), so they
+# are dropped from substrate counts and from the metabolite set.
 CURRENCY = {"atp", "adp", "amp", "nad", "nadh", "nadp", "nadph", "h2o", "h", "coa"}
-is_currency = lambda m: m.rsplit("_", 1)[0] in CURRENCY
 
-# k = non-currency biomass precursors, as printed by B2 (cached here so figure
-# scripts need no model; scripts/compute_meanfield_inputs.py checks it)
+# Non-currency biomass precursors k. Stored here so figures need no COBRA model;
+# tests/test_meanfield_inputs.py checks it against data/meanfield_inputs_<model>.npz.
 K_PRECURSORS = {"textbook": 12, "iML1515": 61}
 
 
-def degree_pmfs(G, model, internal, exchanges, objective_ids):
-    """Empirical degree distributions -> mean-field model (B2 cell body).
+def is_currency(metabolite_id: str) -> bool:
+    """True for a currency metabolite in any compartment, e.g. 'atp_c' or 'h_e'."""
+    return metabolite_id.rsplit("_", 1)[0] in CURRENCY
 
-    Returns dict(emp_sub_pmf, emp_prod_pmf, n_producers, f_supplied, k, k_all,
-    mets, non_currency, halves).
+
+@dataclass
+class DegreeStats:
+    """Degree distributions of a real network, as the mean-field model uses them."""
+    substrate_pmf: np.ndarray        # non-currency substrates per directed internal reaction
+    producer_pmf: np.ndarray         # directed internal producers per non-currency metabolite
+    n_producers: dict[str, int]      # metabolite id -> number of producers
+    f_supplied: float                # supplied fraction of non-currency metabolites at f = 1
+    n_precursors: int                # k: non-currency biomass precursors
+    n_precursors_all: int            # all biomass precursors
+    metabolites: list[str]
+    non_currency: list[str]
+    directed_reactions: list[str]    # graph nodes R, or R_fwd / R_rev, of internal reactions
+
+
+def degree_stats(G, model, internal: Sequence[str], exchanges: Sequence[str],
+                 objective_ids) -> DegreeStats:
+    """Measure the mean-field inputs on a model's bipartite graph (notebook cell B2).
+
+    Parameters
+    ----------
+    G : graph from `percfba.model.model_to_graph(model)`.
+    model : the COBRA model.
+    internal, exchanges : reaction ids from `percfba.model.load`.
+    objective_ids : ids of the objective reactions; the first one is the biomass reaction.
     """
     from .model import reaction_nodes
 
-    mets = [n for n, d in G.nodes(data=True) if d["bipartite"] == 0]
-    non_currency = [m for m in mets if not is_currency(m)]
+    metabolites = [n for n, attrs in G.nodes(data=True) if attrs["bipartite"] == 0]
+    non_currency = [m for m in metabolites if not is_currency(m)]
 
-    # internal reaction nodes (R, or R_fwd / R_rev); the graph's "internal" kind
-    # also contains ATPM, so filter by our own list
+    # The graph's "internal" kind also contains ATPM, so filter by our own list.
     internal_set = set(internal)
-    halves = [n for n in reaction_nodes(G) if G.nodes[n]["source"] in internal_set and G.nodes[n]["ub"] > 0]
+    directed = [n for n in reaction_nodes(G)
+                if G.nodes[n]["source"] in internal_set and G.nodes[n]["ub"] > 0]
 
-    # reaction in-degree = #non-currency substrates; metabolite in-degree = #producers
-    emp_sub_pmf = pmf_from_degrees([sum(not is_currency(m) for m in G.predecessors(n)) for n in halves])
+    substrate_pmf = pmf_from_degrees(
+        [sum(not is_currency(m) for m in G.predecessors(n)) for n in directed])
     n_producers = {m: 0 for m in non_currency}
-    for n in halves:
+    for n in directed:
         for m in G.successors(n):
             if m in n_producers:
                 n_producers[m] += 1
-    emp_prod_pmf = pmf_from_degrees(list(n_producers.values()))
+    producer_pmf = pmf_from_degrees(list(n_producers.values()))
 
-    # f in the equations is the fraction of metabolites supplied. At richness 1
-    # that is (#metabolites with an exchange) / (#non-currency metabolites).
-    nutrient_mets = {next(iter(model.reactions.get_by_id(r).metabolites)).id for r in exchanges}
-    f_supplied = len(nutrient_mets - {m for m in nutrient_mets if is_currency(m)}) / len(non_currency)
+    # At richness 1 the supplied fraction is (#metabolites with an exchange) / (#non-currency).
+    nutrients = {next(iter(model.reactions.get_by_id(r).metabolites)).id for r in exchanges}
+    f_supplied = len({m for m in nutrients if not is_currency(m)}) / len(non_currency)
 
     biomass = model.reactions.get_by_id(next(iter(objective_ids)))
-    k = sum(1 for m, c in biomass.metabolites.items() if c < 0 and not is_currency(m.id))
-    k_all = sum(1 for m, c in biomass.metabolites.items() if c < 0)
-    return dict(emp_sub_pmf=emp_sub_pmf, emp_prod_pmf=emp_prod_pmf, n_producers=n_producers,
-                f_supplied=f_supplied, k=k, k_all=k_all, mets=mets,
-                non_currency=non_currency, halves=halves)
+    consumed = [m.id for m, coefficient in biomass.metabolites.items() if coefficient < 0]
+    return DegreeStats(substrate_pmf=substrate_pmf, producer_pmf=producer_pmf,
+                       n_producers=n_producers, f_supplied=f_supplied,
+                       n_precursors=sum(not is_currency(m) for m in consumed),
+                       n_precursors_all=len(consumed), metabolites=metabolites,
+                       non_currency=non_currency, directed_reactions=directed)
 
 
-# ---------------------------------------------------------------- B2c
-# Fit A3's Zipf params (alpha, n) + zero-producer mass p0 to the real producers-per-met distn (B2)
-# P(K=0) = p0,  P(K=j) = (1-p0) * j^-alpha / H(n, alpha),  j = 1..n,  H(n, alpha) = sum_{j=1}^{n} j^-alpha
-# -> A3's zipfian(alpha, n) w/ a spike at 0, since some mets have no internal producer (can only be supplied). A3 had p0 = 0 -> every met producible
-# MLEs:
-#   p0_hat    = fraction w/ K = 0
-#   n_hat     = max K (likelihood only drops as n grows past max K, since H grows)
-#   alpha_hat = argmin NLL of the K >= 1 data = alpha * sum(log K_i) + N1 * log H(n, alpha)
-#   alpha SE from the curvature of the NLL (observed Fisher info)
-def zipf_nll(alpha, data, n):
-    """Negative log-likelihood of truncated Zipf(alpha, n) for data >= 1"""
-    H = np.sum(np.arange(1, n + 1, dtype=float) ** -alpha)   # normalization H(n, alpha)
+# Zero-inflated Zipf law for producers per metabolite K (notebook cell B2c):
+#   P(K = 0) = p0,   P(K = j) = (1 - p0) j^-alpha / H(n, alpha),  j = 1..n,
+#   H(n, alpha) = sum_{j=1}^{n} j^-alpha.
+# The spike at 0 covers metabolites with no internal producer (they can only be supplied).
+# Maximum-likelihood estimates: p0 = fraction with K = 0; n = max K (the likelihood only
+# falls as n grows past it, because H grows); alpha minimises the negative log-likelihood
+# of the K >= 1 data, with its standard error from the curvature (observed Fisher information).
+def zipf_nll(alpha: float, data: np.ndarray, n: int) -> float:
+    """Negative log-likelihood of a Zipf(alpha) law truncated at n, for data >= 1."""
+    H = np.sum(np.arange(1, n + 1, dtype=float) ** -alpha)
     return alpha * np.log(data).sum() + len(data) * np.log(H)
 
 
-def fit_zipf(data, n=None):
-    """MLE alpha for fixed n (default n = max(data)) + its SE"""
+def fit_zipf(data: np.ndarray, n: int | None = None) -> tuple[float, float, int]:
+    """Maximum-likelihood Zipf exponent for a fixed cutoff n (default: max of the data).
+
+    Values above n are impossible under the model and are dropped.
+    Returns (alpha, standard error of alpha, n).
+    """
     n = int(data.max()) if n is None else int(n)
-    d = data[data <= n]                 # K > n is impossible under the model -> drop
-    res = minimize_scalar(zipf_nll, bounds=(0.01, 10), args=(d, n), method="bounded")
-    a, h = res.x, 1e-4
-    curv = (zipf_nll(a + h, d, n) - 2 * zipf_nll(a, d, n) + zipf_nll(a - h, d, n)) / h**2   # 2nd derivative (finite diff)
-    return a, 1 / np.sqrt(curv), n
+    kept = data[data <= n]
+    alpha = minimize_scalar(zipf_nll, bounds=(0.01, 10), args=(kept, n), method="bounded").x
+    h = 1e-4    # finite-difference step for the second derivative
+    curvature = (zipf_nll(alpha + h, kept, n) - 2 * zipf_nll(alpha, kept, n)
+                 + zipf_nll(alpha - h, kept, n)) / h**2
+    return alpha, 1 / np.sqrt(curvature), n
 
 
-def zipf_prod_pmf(alpha, n, p0):
-    """pmf array indexed by K = 0..n -> can go straight into pgf()"""
+def zipf_prod_pmf(alpha: float, n: int, p0: float) -> np.ndarray:
+    """Zero-inflated Zipf pmf indexed by K = 0..n, ready for `pgf`."""
     return np.concatenate([[p0], (1 - p0) * zipfian.pmf(np.arange(1, n + 1), alpha, n)])

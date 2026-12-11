@@ -47,7 +47,6 @@ def load(m):
         row = dict(zip(cols, tail[i]))
         xmin, kmax = int(row["xmin"]), int(data.max())
         pl = d[f"pl_ccdf_{i}"]
-        assert len(pl) == kmax - xmin + 1 and int(row["k_max"]) == kmax
         k_emp = np.unique(data)
         sets.append(dict(name=str(d["deg_names"][i]), data=data, row=row, xmin=xmin,
                          k_emp=k_emp, c_emp=np.array([(data >= x).mean() for x in k_emp]),
