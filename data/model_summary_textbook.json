@@ -1,0 +1,49 @@
+{
+ "model": "textbook",
+ "growth_complete": 1.2635556766659404,
+ "growth_minimal": 0.8739215069684301,
+ "n_internal": 73,
+ "n_exchanges": 20,
+ "reference_medium": {
+  "EX_co2_e": 1000.0,
+  "EX_glc__D_e": 10.0,
+  "EX_h_e": 1000.0,
+  "EX_h2o_e": 1000.0,
+  "EX_nh4_e": 1000.0,
+  "EX_o2_e": 1000.0,
+  "EX_pi_e": 1000.0
+ },
+ "E_complete": 2,
+ "E_minimal": 13,
+ "E_m": 1,
+ "ids_complete": [
+  "PIt2r",
+  "RPI"
+ ],
+ "ids_minimal": [
+  "ACONTa",
+  "ACONTb",
+  "CS",
+  "ENO",
+  "GAPD",
+  "GLCpts",
+  "GLNS",
+  "ICDHyr",
+  "NH4t",
+  "PGK",
+  "PGM",
+  "PIt2r",
+  "RPI"
+ ],
+ "ids_m": [
+  "EX_pi_e"
+ ],
+ "command": "python -m percfba.run essentiality --model textbook",
+ "git_hash": "3a32341",
+ "created": "2026-12-11T02:58:27+00:00",
+ "python_version": "3.10.15",
+ "numpy_version": "1.23.3",
+ "networkx_version": "3.3",
+ "cobra_version": "0.29.1",
+ "solver": "optlang.gurobi_interface"
+}
