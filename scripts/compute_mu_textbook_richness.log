@@ -1,0 +1,103 @@
+Set parameter Username
+Set parameter LicenseID to value 2773321
+Academic license - for non-commercial use only - expires 2027-02-01
+[     1.6s] textbook: 73 internal, 20 exchanges; solver optlang.gurobi_interface; complete-medium growth 1.264 (nb: 1.264)
+[     1.6s] richness: 100 reps, seed 2, 101 f values (from richness_ec_core.npz)
+[     1.7s] 10/100 replicates
+[     1.9s] 20/100 replicates
+[     2.0s] 30/100 replicates
+[     2.2s] 40/100 replicates
+[     2.4s] 50/100 replicates
+[     2.6s] 60/100 replicates
+[     2.7s] 70/100 replicates
+[     2.8s] 80/100 replicates
+[     3.0s] 90/100 replicates
+[     3.1s] 100/100 replicates
+[     3.1s] wrote /home/rseag/UVM/F26/MOCS1/Final_Project/Code/data/mu_richness_textbook.npz
+[     3.1s]   f 0.150  n_viable    2  mu_bar 0.1832  mu_std 0.0382
+[     3.1s]   f 0.160  n_viable    2  mu_bar 0.1832  mu_std 0.0382
+[     3.1s]   f 0.170  n_viable    2  mu_bar 0.1832  mu_std 0.0382
+[     3.1s]   f 0.180  n_viable    2  mu_bar 0.1832  mu_std 0.0382
+[     3.1s]   f 0.190  n_viable    2  mu_bar 0.1832  mu_std 0.0382
+[     3.1s]   f 0.200  n_viable    5  mu_bar 0.1921  mu_std 0.0280
+[     3.1s]   f 0.210  n_viable    5  mu_bar 0.1921  mu_std 0.0280
+[     3.1s]   f 0.220  n_viable    5  mu_bar 0.1921  mu_std 0.0280
+[     3.1s]   f 0.230  n_viable    5  mu_bar 0.1921  mu_std 0.0280
+[     3.1s]   f 0.240  n_viable    5  mu_bar 0.1921  mu_std 0.0280
+[     3.1s]   f 0.250  n_viable    8  mu_bar 0.2258  mu_std 0.0868
+[     3.1s]   f 0.260  n_viable    8  mu_bar 0.2258  mu_std 0.0868
+[     3.1s]   f 0.270  n_viable    8  mu_bar 0.2258  mu_std 0.0868
+[     3.1s]   f 0.280  n_viable    8  mu_bar 0.2258  mu_std 0.0868
+[     3.1s]   f 0.290  n_viable    8  mu_bar 0.2258  mu_std 0.0868
+[     3.1s]   f 0.300  n_viable   14  mu_bar 0.2823  mu_std 0.1364
+[     3.1s]   f 0.310  n_viable   14  mu_bar 0.2823  mu_std 0.1364
+[     3.1s]   f 0.320  n_viable   14  mu_bar 0.2823  mu_std 0.1364
+[     3.1s]   f 0.330  n_viable   14  mu_bar 0.2823  mu_std 0.1364
+[     3.1s]   f 0.340  n_viable   14  mu_bar 0.2823  mu_std 0.1364
+[     3.1s]   f 0.350  n_viable   25  mu_bar 0.2831  mu_std 0.1619
+[     3.1s]   f 0.360  n_viable   25  mu_bar 0.2831  mu_std 0.1619
+[     3.1s]   f 0.370  n_viable   25  mu_bar 0.2831  mu_std 0.1619
+[     3.1s]   f 0.380  n_viable   25  mu_bar 0.2831  mu_std 0.1619
+[     3.1s]   f 0.390  n_viable   25  mu_bar 0.2831  mu_std 0.1619
+[     3.1s]   f 0.400  n_viable   37  mu_bar 0.3461  mu_std 0.1950
+[     3.1s]   f 0.410  n_viable   37  mu_bar 0.3461  mu_std 0.1950
+[     3.1s]   f 0.420  n_viable   37  mu_bar 0.3461  mu_std 0.1950
+[     3.1s]   f 0.430  n_viable   37  mu_bar 0.3461  mu_std 0.1950
+[     3.1s]   f 0.440  n_viable   37  mu_bar 0.3461  mu_std 0.1950
+[     3.1s]   f 0.450  n_viable   45  mu_bar 0.3653  mu_std 0.2078
+[     3.1s]   f 0.460  n_viable   45  mu_bar 0.3653  mu_std 0.2078
+[     3.1s]   f 0.470  n_viable   45  mu_bar 0.3653  mu_std 0.2078
+[     3.1s]   f 0.480  n_viable   45  mu_bar 0.3653  mu_std 0.2078
+[     3.1s]   f 0.490  n_viable   45  mu_bar 0.3653  mu_std 0.2078
+[     3.1s]   f 0.500  n_viable   51  mu_bar 0.4715  mu_std 0.1946
+[     3.1s]   f 0.510  n_viable   51  mu_bar 0.4715  mu_std 0.1946
+[     3.1s]   f 0.520  n_viable   51  mu_bar 0.4715  mu_std 0.1946
+[     3.1s]   f 0.530  n_viable   51  mu_bar 0.4715  mu_std 0.1946
+[     3.1s]   f 0.540  n_viable   51  mu_bar 0.4715  mu_std 0.1946
+[     3.1s]   f 0.550  n_viable   58  mu_bar 0.5162  mu_std 0.2165
+[     3.1s]   f 0.560  n_viable   58  mu_bar 0.5162  mu_std 0.2165
+[     3.1s]   f 0.570  n_viable   58  mu_bar 0.5162  mu_std 0.2165
+[     3.1s]   f 0.580  n_viable   58  mu_bar 0.5162  mu_std 0.2165
+[     3.1s]   f 0.590  n_viable   58  mu_bar 0.5162  mu_std 0.2165
+[     3.1s]   f 0.600  n_viable   65  mu_bar 0.5469  mu_std 0.2401
+[     3.1s]   f 0.610  n_viable   65  mu_bar 0.5469  mu_std 0.2401
+[     3.1s]   f 0.620  n_viable   65  mu_bar 0.5469  mu_std 0.2401
+[     3.1s]   f 0.630  n_viable   65  mu_bar 0.5469  mu_std 0.2401
+[     3.1s]   f 0.640  n_viable   65  mu_bar 0.5469  mu_std 0.2401
+[     3.1s]   f 0.650  n_viable   72  mu_bar 0.6169  mu_std 0.2220
+[     3.1s]   f 0.660  n_viable   72  mu_bar 0.6169  mu_std 0.2220
+[     3.1s]   f 0.670  n_viable   72  mu_bar 0.6169  mu_std 0.2220
+[     3.1s]   f 0.680  n_viable   72  mu_bar 0.6169  mu_std 0.2220
+[     3.1s]   f 0.690  n_viable   72  mu_bar 0.6169  mu_std 0.2220
+[     3.1s]   f 0.700  n_viable   77  mu_bar 0.6531  mu_std 0.2365
+[     3.1s]   f 0.710  n_viable   77  mu_bar 0.6531  mu_std 0.2365
+[     3.1s]   f 0.720  n_viable   77  mu_bar 0.6531  mu_std 0.2365
+[     3.1s]   f 0.730  n_viable   77  mu_bar 0.6531  mu_std 0.2365
+[     3.1s]   f 0.740  n_viable   77  mu_bar 0.6531  mu_std 0.2365
+[     3.1s]   f 0.750  n_viable   78  mu_bar 0.7014  mu_std 0.2286
+[     3.1s]   f 0.760  n_viable   78  mu_bar 0.7014  mu_std 0.2286
+[     3.1s]   f 0.770  n_viable   78  mu_bar 0.7014  mu_std 0.2286
+[     3.1s]   f 0.780  n_viable   78  mu_bar 0.7014  mu_std 0.2286
+[     3.1s]   f 0.790  n_viable   78  mu_bar 0.7014  mu_std 0.2286
+[     3.1s]   f 0.800  n_viable   84  mu_bar 0.7585  mu_std 0.2065
+[     3.1s]   f 0.810  n_viable   84  mu_bar 0.7585  mu_std 0.2065
+[     3.1s]   f 0.820  n_viable   84  mu_bar 0.7585  mu_std 0.2065
+[     3.1s]   f 0.830  n_viable   84  mu_bar 0.7585  mu_std 0.2065
+[     3.1s]   f 0.840  n_viable   84  mu_bar 0.7585  mu_std 0.2065
+[     3.1s]   f 0.850  n_viable   85  mu_bar 0.8114  mu_std 0.1790
+[     3.1s]   f 0.860  n_viable   85  mu_bar 0.8114  mu_std 0.1790
+[     3.1s]   f 0.870  n_viable   85  mu_bar 0.8114  mu_std 0.1790
+[     3.1s]   f 0.880  n_viable   85  mu_bar 0.8114  mu_std 0.1790
+[     3.1s]   f 0.890  n_viable   85  mu_bar 0.8114  mu_std 0.1790
+[     3.1s]   f 0.900  n_viable   90  mu_bar 0.8769  mu_std 0.1487
+[     3.1s]   f 0.910  n_viable   90  mu_bar 0.8769  mu_std 0.1487
+[     3.1s]   f 0.920  n_viable   90  mu_bar 0.8769  mu_std 0.1487
+[     3.1s]   f 0.930  n_viable   90  mu_bar 0.8769  mu_std 0.1487
+[     3.1s]   f 0.940  n_viable   90  mu_bar 0.8769  mu_std 0.1487
+[     3.1s]   f 0.950  n_viable   94  mu_bar 0.9295  mu_std 0.1118
+[     3.1s]   f 0.960  n_viable   94  mu_bar 0.9295  mu_std 0.1118
+[     3.1s]   f 0.970  n_viable   94  mu_bar 0.9295  mu_std 0.1118
+[     3.1s]   f 0.980  n_viable   94  mu_bar 0.9295  mu_std 0.1118
+[     3.1s]   f 0.990  n_viable   94  mu_bar 0.9295  mu_std 0.1118
+[     3.1s]   f 1.000  n_viable  100  mu_bar 1.0000  mu_std 0.0000
+[     3.1s] CHECK OK: viable fraction matches data/richness_ec_core.npz

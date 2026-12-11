@@ -22,7 +22,7 @@ fig02_meanfield_fitted:
 
 fig03_complexity:
   script: figures/fig03_complexity.py
-  inputs: [data/complexity_textbook.npz, data/complexity_iML1515.npz, data/mu_iML1515.npz]
+  inputs: [data/complexity_textbook.npz, data/complexity_iML1515.npz]
   outputs: [out/paper/fig03_complexity.pdf, out/paper/fig03_complexity.png]
   replaces: archive:results/complexity_both.png   # notebook cell B6b (both notebooks)
   used_in: {paper: fig:complexity}
@@ -113,3 +113,11 @@ data/random_structure_iML1515.npz:
   script: scripts/compute_random_structure.py   # graph statistics + 2 x 67 LPs (biomass check); run in a fresh M3 process
   log: scripts/compute_random_structure.log
   note: randomize seed 0, spring-layout seed 42 / 50 iterations; all panel numbers match the old figure
+
+figA3_growth_rate:
+  script: figures/figA3_growth_rate.py
+  inputs: [data/mu_textbook.npz, data/mu_iML1515_zoomed.npz, data/mu_richness_textbook.npz, data/mu_richness_iML1515.npz, data/mu_joint_textbook.npz, data/mu_joint_iML1515_zoomed.npz]   # scripts/compute_mu.py
+  outputs: [out/paper/figA3_growth_rate.pdf, out/paper/figA3_growth_rate.png]
+  replaces: []   # new; the complexity mu-bar used to be in fig03 (d)/(h)
+  used_in: {}    # not in the paper yet
+  size: paper_full

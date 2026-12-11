@@ -102,7 +102,7 @@ COBRA model (cobra "textbook" / BiGG iML1515)
 | B2d | A3 again with the fitted parameters | fig02 |
 | B3 | Essentiality: *E* (essential reactions) and *E_m* (essential exchanges) for the null | none |
 | B4 | **Complexity sweep**: 100 random reaction orders; bisection gives each replicate's threshold n*ᵢ | `complexity_<model>.npz` |
-| B5 | Conditional growth rate μ̄(φ) (iML only) | `mu_iML1515.npz` |
+| B5 | Conditional growth rate μ̄(φ) (iML only) | superseded by `scripts/compute_mu.py` → `mu_*.npz`, figA3 |
 | B6/B6b | Complexity figure | fig03 |
 | B7 | **Richness sweep**: random exchange orders, bisection on f | `richness_<model>.npz` |
 | B8 | **Joint (φ, f) phase diagram**: 20 replicates on a 25 × 50 grid | `joint_<model>.npz` |
@@ -143,7 +143,9 @@ The code was copied from the notebooks with minimal changes. Each module's docst
 | File | Made by | Keys |
 |---|---|---|
 | `complexity_{textbook,iML1515}.npz` | notebook B4 | `phis, orders, nstar_fba, S_mf, N, E` |
-| `mu_iML1515.npz` | notebook B5 | `phis_mu, mu_bar` |
+| `mu_{textbook,iML1515_zoomed}.npz` | `scripts/compute_mu.py` (complexity, B4 orders) | `phis_mu, mu, mu_bar, mu_std, n_viable, mu_full, N, n_reps`, version stamps |
+| `mu_richness_{textbook,iML1515}.npz` | `scripts/compute_mu.py --sweep richness` (B7 orders replayed from seed) | `fs, mu, mu_bar, mu_std, n_viable, P_check, P_cached, mu_full, M, ...` |
+| `mu_joint_{textbook,iML1515_zoomed}.npz` | `scripts/compute_mu.py --sweep joint` (B8 grid replayed from seed) | `f_vals, phi_vals, mu, mu_bar, mu_std, n_viable, viable_check, viable_cached, ...` |
 | `richness_{ec_core,iML1515}.npz` | notebook B7 | `fs, nstar_f, S_mf_f, M, E_m` |
 | `joint_{ec_core,iML1515,iML1515_zoomed}.npz` | notebook B8 | `f_vals, phi_vals, viable, mf` |
 | `meanfield_inputs_{textbook,iML1515}.npz` | `scripts/compute_meanfield_inputs.py` | degree pmfs, `f_supplied`, `k`, Zipf fit, degree-fit tables, counts, version stamps |
@@ -162,7 +164,7 @@ Naming quirk: the richness and joint files use `ec_core` for the core model, whi
 |---|---|---|---|
 | `fig01_meanfield_synthetic.py` | `fig:analytical_mdl` | Mean-field S(φ), S^k and S(φ, f) on synthetic Zipf producer distributions | none (~30 s) |
 | `fig02_meanfield_fitted.py` | `fig:analytical_fitted` | The same, with each model's fitted degree distributions | `meanfield_inputs_*` (~40 s/model) |
-| `fig03_complexity.py` | `fig:complexity` | FBA P_grow(φ) vs the null φ^E vs mean-field S^k; threshold histograms; susceptibility; μ̄ | `complexity_*`, `mu_iML1515` |
+| `fig03_complexity.py` | `fig:complexity` | FBA P_grow(φ) vs the null φ^E vs mean-field S^k; threshold histograms; susceptibility | `complexity_*` |
 | `fig04_richness.py` | `fig:richness` | P_grow(f) vs the null f^{E_m} vs mean-field | `richness_*` |
 | `fig05_phase.py` | `fig:phase` | Joint (φ, f) phase diagram, FBA vs mean-field (`--full` adds the full-range iML row) | `joint_ec_core`, `joint_iML1515_zoomed` |
 | `fig06_random_outcomes.py` | `fig:random` | Outcomes of 1,000 randomized networks | `random_ensemble_1000` |
@@ -170,6 +172,7 @@ Naming quirk: the richness and joint files use `ec_core` for the core model, whi
 | `fig08_targeted.py` | `fig:targeted` | Centrality-targeted vs uniform removal (Mann–Whitney tests) | `targeted_iML1515`, `complexity_iML1515` |
 | `figA1_degree_distributions.py` | appendix | Degree CCDFs with power-law tail fits | `meanfield_inputs_*` |
 | `figA2_zipf_fit.py` | appendix | Zipf fit of producers per metabolite, and its effect on S(φ) | `meanfield_inputs_*` |
+| `figA3_growth_rate.py` | not in the paper yet | Conditional growth rate μ̄ (viable only) along the complexity, richness and joint sweeps | `mu_*` |
 
 `figures.yaml` lists the same information in machine-readable form, including the old `archive:results/` PNG that each figure replaces.
 

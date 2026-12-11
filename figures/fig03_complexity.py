@@ -1,13 +1,15 @@
 """Fig. 3 (fig:complexity): complexity sweep, both models.
 
 Ported from notebook cell B6b (was archive:results/complexity_both.png). Reads only the
-cached B4/B5 outputs; no FBA is run here.
+cached B4 outputs; no FBA is run here.
 
 Rows: E. coli core, iML1515. Columns:
   (a) P_grow with 95% Wilson band, null phi^E, mean-field S^k
   (b) per-replicate thresholds phi*_i vs the Beta(E, 1) null density
-  (c) mean-field S and FBA susceptibility chi = P(1 - P)
-  (d) R = P_grow / phi^E and conditional growth rate mu-bar
+  (c) susceptibilities: mean-field chi_mf = S^k (1 - S^k) and FBA chi = P (1 - P), i.e. the
+      variance of a 0/1 growth outcome with success probability S^k or P_grow
+  (d) R = P_grow / phi^E
+The conditional growth rate mu-bar is in figA3_growth_rate.py.
 """
 from __future__ import annotations
 
@@ -29,13 +31,7 @@ HIST_BINS = {"textbook": 31, "iML1515": 21}
 
 
 def inputs():
-    files = [paths.data(f"complexity_{m}.npz") for m in MODELS]
-    for m in MODELS:
-        try:
-            files.append(paths.data(f"mu_{m}.npz"))
-        except FileNotFoundError:
-            pass
-    return files
+    return [paths.data(f"complexity_{m}.npz") for m in MODELS]
 
 
 def load(m):
@@ -53,19 +49,14 @@ def load(m):
     r["null_mean"] = E / (E + 1)
     r["null_sd"] = np.sqrt(E / ((E + 1) ** 2 * (E + 2)))
     r["ks_p"] = stats.kstest(r["phi_star"], "beta", args=(E, 1)).pvalue
-    try:
-        dm = np.load(paths.data(f"mu_{m}.npz"))
-        sel = (dm["phis_mu"] >= x0) & (dm["phis_mu"] <= x1)
-        r["mu"] = (dm["phis_mu"][sel], dm["mu_bar"][sel])
-    except FileNotFoundError:
-        r["mu"] = None
     return r
 
 
 def summary(r):
-    return (f"{r['m']}: {r['n_reps']} reps, phi* = {r['phi_star'].mean():.4f} +/- "
-            f"{r['phi_star'].std(ddof=1):.4f} (SD); null Beta(E={r['E']},1) = "
-            f"{r['null_mean']:.4f} +/- {r['null_sd']:.4f}; KS p = {r['ks_p']:.3g}")
+    return (f"{r['m']}: {r['n_reps']} reps, \n\tphi* = {r['phi_star'].mean():.4f} +/- "
+            f"{r['phi_star'].std(ddof=1):.4f} (SD) \n\tnull Beta(E={r['E']},1) = "
+            f"{r['null_mean']:.4f} +/- {r['null_sd']:.4f}; KS p = {r['ks_p']:.3g}\n\t"
+            "chi peak: \n\t\tFBA phi = {:.4f}, \n\t\tmean-field phi = {:.4f}, \n\t\tnull phi = {:.4f}".format(*_chi(r)[-3:]))
 
 
 # ---------------------------------------------------------------- panels
@@ -108,21 +99,30 @@ def panel_thresholds(a, r, legend=True):
     _legend(a, legend, "center left")
 
 
+def _chi(r):
+    """Peak position of the FBA and mean-field susceptibilities on the panel grid."""
+    Sk = r["S"]
+    phi_c_mf = r["phis"][np.argmax(np.gradient(Sk))]  # max slope of S
+    phi_e = r["phis"] ** r["E"]
+    chi_fba, chi_null = r["P"] * (1 - r["P"]), phi_e * (1 - phi_e)
+    return chi_fba, chi_null, r["phis"][chi_fba.argmax()], phi_c_mf, r["phis"][chi_null.argmax()]
+
+
 def panel_order_param(a, r, legend=True):
-    a.plot(r["phis"], r["S"], **style.C["meanfield_S"], label=r"mean-field $S$")
-    a.plot(r["phis"], r["P"] * (1 - r["P"]), color=style.C["fba"], label=r"FBA $\chi = P(1-P)$")
-    a.set(xlim=r["xlim"], ylim=(-0.02, 1.02), xlabel=style.LABEL["phi"])
+    chi_fba, chi_null, _, _, _ = _chi(r)
+    a.plot(r["phis"], chi_null, **style.C["null"],    label=r"null: $\phi^E(1-\phi^E)$")
+    a.plot(r["phis"], chi_fba, color=style.C["fba"],  label=r"FBA: $P(1-P)$")
+    a.set(xlim=r["xlim"], ylim=(-0.005, 0.265), xlabel=style.LABEL["phi"],
+          ylabel=r"susceptibility $\chi$")
     _legend(a, legend, "center right" if r["m"] == "iML1515" else "upper left")
 
 
 def panel_ratio(a, r, legend=True):
     with np.errstate(divide="ignore", invalid="ignore"):
-        R = np.where(r["P"] > 0, r["P"] / r["phis"] ** r["E"], np.nan)
-    a.semilogy(r["phis"], R, color=style.C["fba"], label=r"$R = P_{\rm grow}/\phi^E$")
+        R = np.where(r["P"] > 0, r["P"] / r["phis"] ** r["E"], 0)
+    a.plot(r["phis"], R, color=style.C["fba"], label=r"$R = P_{\rm grow}/\phi^E$")
     a.axhline(1, color="k", lw=.6)
-    if r["mu"] is not None:
-        a.semilogy(*r["mu"], "o-", color=style.C["mu"], ms=2, label=r"$\bar\mu(\phi)$ (viable only)")
-    a.set(xlim=r["xlim"], ylim=(1e-2, 1e1), xlabel=style.LABEL["phi"])
+    a.set(xlim=r["xlim"], xlabel=style.LABEL["phi"])
     _legend(a, legend, "lower right")
 
 
