@@ -363,8 +363,9 @@ def mean_field_inputs(ns):
 def essentiality_counts(ns):
     from percfba.sweeps import essentiality
     ess = essentiality(ns)
-    log(f"essential reactions: complete medium E = {ess['E_complete']}, minimal medium "
-        f"E = {ess['E_minimal']}; essential exchanges (complete medium) E_m = {ess['E_m']}")
+    log(f"essential reactions: complete medium E = {ess.n_essential_complete}, minimal medium "
+        f"E = {ess.n_essential_minimal}; essential exchanges (complete medium) "
+        f"E_m = {ess.n_essential_exchanges}")
     return ess
 
 
@@ -378,7 +379,7 @@ def run_essentiality(r, ns):
     log(f"growth: complete medium {growth_complete:.3f}, reference minimal medium {growth_minimal:.3f}")
     return dict(model=r["model"], growth_complete=growth_complete, growth_minimal=growth_minimal,
                 n_internal=len(ns.internal), n_exchanges=len(ns.exchanges),
-                reference_medium=dict(ns.ref_medium), **ess)
+                reference_medium=dict(ns.ref_medium), **ess.as_record())
 
 
 def run_complexity(r, ns):
@@ -398,7 +399,7 @@ def run_complexity(r, ns):
         log(f"logistic fit FBA (phi_c, scale): {logistic_fit(phis, p_grow(nstar_fba, N, phis))}")
     except (RuntimeError, TypeError, ValueError) as e:
         log(f"logistic fit failed: {e}")
-    return dict(phis=phis, orders=orders, nstar_fba=nstar_fba, S_mf=S_mf, N=N, E=ess["E_complete"],
+    return dict(phis=phis, orders=orders, nstar_fba=nstar_fba, S_mf=S_mf, N=N, E=ess.n_essential_complete,
                 n_reps=r["n_reps"], seed=r["seed"])
 
 
@@ -413,7 +414,7 @@ def run_richness(r, ns):
     S_mf_f, _ = mf.supply_curve(fs * d.f_supplied, 1.0, d.substrate_pmf, d.producer_pmf)
     log(f"FBA f* mean {(nstar_f / M).mean():.3f} width {(nstar_f / M).std():.3f}; "
         f"mean-field f_c {mf.critical_richness(fs, S_mf_f)}")
-    return dict(fs=fs, nstar_f=nstar_f, S_mf_f=S_mf_f, M=M, E_m=ess["E_m"],
+    return dict(fs=fs, nstar_f=nstar_f, S_mf_f=S_mf_f, M=M, E_m=ess.n_essential_exchanges,
                 n_reps=r["n_reps"], seed=r["seed"])
 
 

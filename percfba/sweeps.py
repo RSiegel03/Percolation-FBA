@@ -1,39 +1,40 @@
-"""Sweep helpers: threshold bisection and P_grow from per-replicate thresholds.
+"""FBA sweeps that remove reactions or nutrients at random, and the statistics behind them.
 
-`bisect_threshold` and `logistic_fit` are notebook cell 1 verbatim. `p_grow` and `wilson`
-are cell 1's `p_from_thresholds` and `binom_ci` as they were written in
-figures/fig03_complexity.py (same maths); the notebook names are kept as aliases.
+Sweeps (each runs many FBA problems: minutes to hours, never call one to test something):
 
-FBA sweeps, copied from MOCS1_Project_Percolation_Sims_{ECcore,iML}.ipynb (the two
-notebooks' cells are identical apart from MODEL_ID and plotting):
-    essentiality      cell B3   E_complete, E_minimal, E_m
-    complexity_sweep  cell B4   random reaction orders, thresholds n*_i (bisection)
-    mu_sweep          cell B5   conditional growth rate (reuses B4's orders)
-    mu_richness_sweep, mu_joint_sweep   (no notebook cell) mu along B7 / on B8's grid, on
-                      orders replayed from the B7 / B8 seeds (richness_orders, joint_orders)
-    richness_sweep    cell B7   random nutrient orders, thresholds n*_f,i (bisection)
-    joint_sweep       cell B8   (f, phi) viability grid
-The only changes: notebook globals became arguments (`ns` is the `percfba.model.load()`
-namespace), `log` replaces print, and the plotting / mean-field / np.savez parts live in
-percfba/run.py. The RNG calls are in the notebook's order, so the same seed and
-n_reps reproduce the cached data/*.npz. C1 is percfba.targeted.targeted_sweep.
+    essentiality       essential reactions and exchanges (E, E_m)            notebook B3
+    complexity_sweep   per-replicate threshold n*_phi over random reaction orders   B4
+    richness_sweep     per-replicate threshold n*_f over random nutrient orders     B7
+    joint_sweep        fraction of replicates that grow on a (f, phi) grid           B8
+    mu_sweep           growth rate along complexity, on the complexity orders        B5
+    mu_richness_sweep, mu_joint_sweep   growth rate along richness / on the joint grid,
+                       on orders replayed from the richness / joint seeds
 
-All of these run FBA (minutes to hours): never call them to test something. The model must
-be on the complete medium, as `percfba.model.load` leaves it.
+Each sweep takes a `percfba.model.ModelSetup` (or its model) on the complete medium and
+draws its random numbers in the notebooks' order, so the same seed and n_reps reproduce the
+cached data/*.npz. The helpers `bisect_threshold`, `p_grow` and `wilson` need no FBA.
+Reads and writes no files; `percfba.run` saves the results. Targeted removal (C1) is in
+`percfba.targeted`.
 """
 from __future__ import annotations
 
 import warnings
+from dataclasses import dataclass
+from typing import Callable, NamedTuple, Sequence
 
 import numpy as np
 
 from .progress import Progress
 
+Log = Callable[[str], None] | None
 
-def bisect_threshold(test, n_max):
-    """Smallest n in [0, n_max] with test(n) True, for a monotone test
-    (False ... False True ... True). Returns n_max + 1 if test(n_max) is False.
-    About log2(n_max) calls."""
+
+def bisect_threshold(test: Callable[[int], bool], n_max: int) -> int:
+    """Smallest n in [0, n_max] for which test(n) is True, for a monotone test.
+
+    The test must be False ... False True ... True in n. Returns n_max + 1 if test(n_max)
+    is False. Needs about log2(n_max) calls of `test`.
+    """
     if not test(n_max):
         return n_max + 1
     lo, hi = -1, n_max
@@ -46,256 +47,300 @@ def bisect_threshold(test, n_max):
     return hi
 
 
-def wilson(p, n, z=1.96):
-    """Wilson 95% band for a proportion p estimated from n replicates."""
-    p = np.asarray(p, float)
-    c = (p + z**2 / (2 * n)) / (1 + z**2 / n)
-    h = z * np.sqrt(p * (1 - p) / n + z**2 / (4 * n**2)) / (1 + z**2 / n)
-    return c - h, c + h
+def wilson(p: np.ndarray, n: int, z: float = 1.96) -> tuple[np.ndarray, np.ndarray]:
+    """Wilson score interval (95 % for z = 1.96) for a proportion p from n replicates.
 
-
-def p_grow(nstar, n_total, grid):
-    """P_grow on a grid of fractions, from per-replicate thresholds n*_i.
-    Replicate i grows at fraction g iff floor(g * n_total) >= n*_i."""
-    keep = np.floor(np.asarray(grid) * n_total + 1e-9)
-    return (keep[None, :] >= np.asarray(nstar)[:, None]).mean(axis=0)
-
-
-def mu_sweep(model, internal, orders, nstar, n_total, phis_mu, mu_full, log=None):
-    """B5: conditional growth rate. Reuses B4's random orders and thresholds (no bisection).
-
-    mu[i, j] = FBA growth / mu_full with reactions internal[order_i[n:]] knocked out,
-    n = int(phis_mu[j] * n_total), solved only where replicate i is viable (n >= nstar[i]);
-    NaN elsewhere. `model` must be on the complete medium (as `percfba.model.load` leaves it).
-    Returns (mu, mu_bar), with mu_bar the nanmean over replicates (NaN where none is viable).
+    Returns (lower, upper) arrays.
     """
-    N = n_total
-    mu = np.full((len(orders), len(phis_mu)), np.nan)
-    prog = Progress(len(orders), "mu", log)
+    p = np.asarray(p, float)
+    centre = (p + z**2 / (2 * n)) / (1 + z**2 / n)
+    half_width = z * np.sqrt(p * (1 - p) / n + z**2 / (4 * n**2)) / (1 + z**2 / n)
+    return centre - half_width, centre + half_width
+
+
+def p_grow(threshold_index: Sequence[int], n_total: int, grid: Sequence[float]) -> np.ndarray:
+    """Fraction of replicates that grow at each grid fraction, from their thresholds.
+
+    Replicate i grows at fraction g if floor(g * n_total) >= threshold_index[i]
+    (the 1e-9 guards against g * n_total landing just below an integer).
+    """
+    keep = np.floor(np.asarray(grid) * n_total + 1e-9)
+    return (keep[None, :] >= np.asarray(threshold_index)[:, None]).mean(axis=0)
+
+
+class MuSweep(NamedTuple):
+    growth_rate: np.ndarray        # mu[i, j], NaN where replicate i does not grow
+    mean_growth_rate: np.ndarray   # mu_bar[j], mean over growing replicates
+    growth_rate_sd: np.ndarray     # SD over growing replicates (ddof = 1)
+    n_not_viable: np.ndarray       # replicates that do not grow at j
+
+
+def mu_sweep(model, internal: Sequence[str], orders: np.ndarray,
+             threshold_index: Sequence[int], n_internal: int,
+             complexity_grid: Sequence[float], full_growth_rate: float,
+             log: Log = None) -> MuSweep:
+    """Growth rate along complexity, on the complexity sweep's orders (notebook B5).
+
+    For replicate i, the reactions internal[orders[i][n:]] are knocked out with
+    n = int(phi * n_internal), and mu[i, j] = growth / full_growth_rate. FBA runs only where
+    the replicate grows (n >= threshold_index[i]), so no bisection is needed.
+    """
+    mu = np.full((len(orders), len(complexity_grid)), np.nan)
+    progress = Progress(len(orders), "mu", log)
     for i, order in enumerate(orders):
-        for j, p in enumerate(phis_mu):
-            n = int(p * N)                      # as in B5 (not p_grow's floor + 1e-9)
-            if n >= nstar[i]:
+        for j, phi in enumerate(complexity_grid):
+            n = int(phi * n_internal)        # int(), not p_grow's floor + 1e-9, as in B5
+            if n >= threshold_index[i]:
                 with model:
-                    for jj in order[n:]:
-                        model.reactions.get_by_id(internal[jj]).bounds = (0, 0)
-                    mu[i, j] = model.slim_optimize(error_value=0.0) / mu_full
-        prog.step()
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore", RuntimeWarning)   # "Mean of empty slice"
-        mu_bar = np.nanmean(mu, axis=0)
-        mu_std = np.nanstd(mu, axis=0, ddof=1)
-        mu_n = np.isnan(mu).sum(axis=0)
-
-    return mu, mu_bar, mu_std, mu_n
+                    for k in order[n:]:
+                        model.reactions.get_by_id(internal[k]).bounds = (0, 0)
+                    mu[i, j] = model.slim_optimize(error_value=0.0) / full_growth_rate
+        progress.step()
+    mean, sd, _ = mu_stats(mu)
+    return MuSweep(mu, mean, sd, np.isnan(mu).sum(axis=0))
 
 
-def mu_stats(mu, axis=0):
-    """mu_bar (nanmean), mu_std (nanstd, ddof=1) and n_viable over replicates (axis 0).
-    NaN means not viable. mu_std is NaN where n_viable < 2."""
+def mu_stats(mu: np.ndarray, axis: int = 0) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Mean, SD (ddof = 1) and count of growing replicates along `axis`; NaN = not growing.
+
+    The SD is NaN where fewer than two replicates grow.
+    """
     n_viable = np.isfinite(mu).sum(axis=axis)
     with warnings.catch_warnings():
-        warnings.simplefilter("ignore", RuntimeWarning)   # empty slices / ddof
+        warnings.simplefilter("ignore", RuntimeWarning)   # empty slices and ddof warnings
         return np.nanmean(mu, axis=axis), np.nanstd(mu, axis=axis, ddof=1), n_viable
 
 
-# ------------------------------------------------- mu for the richness and joint sweeps
-# B7 and B8 never stored their random orders, so these replay the RNG exactly as
-# richness_sweep / joint_sweep consume it (bisection draws no random numbers).
-def richness_orders(exchanges, n_reps, seed=2):
-    """B7's nutrient order (list of exchange ids) for each replicate."""
+# The richness and joint sweeps never stored their random orders. These two functions
+# replay the random number generator exactly as those sweeps consume it (bisection draws
+# no random numbers), so the growth rates are measured on the same replicates.
+def richness_orders(exchanges: Sequence[str], n_reps: int, seed: int = 2) -> list[list[str]]:
+    """The richness sweep's nutrient order (exchange ids) for each replicate."""
     rng = np.random.default_rng(seed)
-    M = len(exchanges)
-    return [[exchanges[j] for j in rng.permutation(M)] for _ in range(n_reps)]
+    n_exchanges = len(exchanges)
+    return [[exchanges[j] for j in rng.permutation(n_exchanges)] for _ in range(n_reps)]
 
 
-def joint_orders(n_internal, exchanges, n_reps, seed=3):
-    """B8's (reaction order, nutrient order) for each replicate, in the RNG order of B8."""
+def joint_orders(n_internal: int, exchanges: Sequence[str], n_reps: int,
+                 seed: int = 3) -> list[tuple[np.ndarray, list[str]]]:
+    """The joint sweep's (reaction order, nutrient order) for each replicate."""
     rng = np.random.default_rng(seed)
-    M = len(exchanges)
+    n_exchanges = len(exchanges)
     out = []
     for _ in range(n_reps):
-        order = rng.permutation(n_internal)
-        ex_order = [exchanges[j] for j in rng.permutation(M)]
-        out.append((order, ex_order))
+        order = rng.permutation(n_internal)                                  # first draw
+        nutrient_order = [exchanges[j] for j in rng.permutation(n_exchanges)]  # second draw
+        out.append((order, nutrient_order))
     return out
 
 
-def mu_richness_sweep(model, exchanges, ex_orders, fs, mu_full, log=None):
-    """Conditional growth rate along the richness sweep (B7 setup: all internal reactions on).
+def _open_only(model, exchanges: Sequence[str], open_ids: set[str]) -> None:
+    """Open the exchanges in `open_ids` for uptake and close the rest (inside a `with model`)."""
+    from .model import UPTAKE
 
-    mu[i, j] = FBA growth / mu_full with only the first floor(fs[j] * M) exchanges of
-    ex_orders[i] open for uptake (p_grow's rounding, as fig04); NaN where it does not grow.
-    f is walked from high to low and stops at the first non-growing f: fewer nutrients
-    cannot restore growth (the monotonicity B7's bisection already assumes).
-    Returns mu, shape (len(ex_orders), len(fs))."""
-    from .model import EPS, UPTAKE
+    for rid in exchanges:
+        model.reactions.get_by_id(rid).lower_bound = UPTAKE if rid in open_ids else 0.0
 
-    M = len(exchanges)
-    keep = np.floor(np.asarray(fs) * M + 1e-9).astype(int)
-    mu = np.full((len(ex_orders), len(fs)), np.nan)
-    prog = Progress(len(ex_orders), "mu richness", log)
-    for i, ex_order in enumerate(ex_orders):
-        for j in reversed(range(len(fs))):
-            open_ex = set(ex_order[:keep[j]])
+
+def mu_richness_sweep(model, exchanges: Sequence[str], nutrient_orders: Sequence[Sequence[str]],
+                      richness_grid: Sequence[float], full_growth_rate: float,
+                      log: Log = None) -> np.ndarray:
+    """Growth rate along richness, with every internal reaction present.
+
+    For replicate i, the first floor(f * M) exchanges of nutrient_orders[i] are open
+    (p_grow's rounding, as Fig. 4 uses); mu[i, j] = growth / full_growth_rate, NaN where the
+    network does not grow. Richness is walked from high to low and stops at the first f
+    without growth, because fewer nutrients cannot restore growth.
+    Returns mu, shape (len(nutrient_orders), len(richness_grid)).
+    """
+    from .model import EPS
+
+    keep = np.floor(np.asarray(richness_grid) * len(exchanges) + 1e-9).astype(int)
+    mu = np.full((len(nutrient_orders), len(richness_grid)), np.nan)
+    progress = Progress(len(nutrient_orders), "mu richness", log)
+    for i, nutrient_order in enumerate(nutrient_orders):
+        for j in reversed(range(len(richness_grid))):
             with model:
-                for rid in exchanges:
-                    model.reactions.get_by_id(rid).lower_bound = UPTAKE if rid in open_ex else 0.0
-                g = model.slim_optimize(error_value=0.0)
-            if g <= EPS:
+                _open_only(model, exchanges, set(nutrient_order[:keep[j]]))
+                growth = model.slim_optimize(error_value=0.0)
+            if growth <= EPS:
                 break
-            mu[i, j] = g / mu_full
-        prog.step()
+            mu[i, j] = growth / full_growth_rate
+        progress.step()
     return mu
 
 
-def mu_joint_sweep(model, internal, exchanges, orders, f_vals, phi_vals, mu_full, log=None):
-    """Conditional growth rate on the joint (f, phi) grid (B8 setup).
+def mu_joint_sweep(model, internal: Sequence[str], exchanges: Sequence[str],
+                   orders: Sequence[tuple[np.ndarray, Sequence[str]]],
+                   richness_grid: Sequence[float], complexity_grid: Sequence[float],
+                   full_growth_rate: float, log: Log = None) -> np.ndarray:
+    """Growth rate on the joint (richness, complexity) grid, on `joint_orders` replicates.
 
-    For replicate i = (order, ex_order) from joint_orders: the first int(f * M) exchanges
-    are open (as B8) and the first floor(phi * N) reactions of `order` are kept (B8's
-    viability rounding). mu[i, a, b] = growth / mu_full, NaN where it does not grow.
-    phi is walked from high to low and stops at the first non-growing phi (monotone, as
-    B8's bisection assumes). Returns mu, shape (len(orders), len(f_vals), len(phi_vals))."""
-    from .model import EPS, UPTAKE
+    The first int(f * M) exchanges of the nutrient order are open (as the joint sweep) and
+    the first floor(phi * N) reactions of the reaction order are kept. mu = growth /
+    full_growth_rate, NaN where the network does not grow. Complexity is walked from high
+    to low and stops at the first phi without growth.
+    Returns mu, shape (len(orders), len(richness_grid), len(complexity_grid)).
+    """
+    from .model import EPS
 
-    N, M = len(internal), len(exchanges)
-    f_vals, phi_vals = np.asarray(f_vals), np.asarray(phi_vals)
-    keep = np.floor(phi_vals * N + 1e-9).astype(int)
-    mu = np.full((len(orders), len(f_vals), len(phi_vals)), np.nan)
-    prog = Progress(len(orders), "mu joint", log)
-    for i, (order, ex_order) in enumerate(orders):
-        for a_, f in enumerate(f_vals):
-            open_ex = set(ex_order[:int(f * M)])
+    n_internal, n_exchanges = len(internal), len(exchanges)
+    richness_grid, complexity_grid = np.asarray(richness_grid), np.asarray(complexity_grid)
+    keep = np.floor(complexity_grid * n_internal + 1e-9).astype(int)
+    mu = np.full((len(orders), len(richness_grid), len(complexity_grid)), np.nan)
+    progress = Progress(len(orders), "mu joint", log)
+    for i, (order, nutrient_order) in enumerate(orders):
+        for a, f in enumerate(richness_grid):
             with model:
-                for rid in exchanges:
-                    model.reactions.get_by_id(rid).lower_bound = UPTAKE if rid in open_ex else 0.0
-                for b in reversed(range(len(phi_vals))):
+                _open_only(model, exchanges, set(nutrient_order[:int(f * n_exchanges)]))
+                for b in reversed(range(len(complexity_grid))):
                     with model:
-                        for j in order[keep[b]:]:
-                            model.reactions.get_by_id(internal[j]).bounds = (0, 0)
-                        g = model.slim_optimize(error_value=0.0)
-                    if g <= EPS:
+                        for k in order[keep[b]:]:
+                            model.reactions.get_by_id(internal[k]).bounds = (0, 0)
+                        growth = model.slim_optimize(error_value=0.0)
+                    if growth <= EPS:
                         break
-                    mu[i, a_, b] = g / mu_full
-        prog.step()
+                    mu[i, a, b] = growth / full_growth_rate
+        progress.step()
     return mu
 
 
-def logistic_fit(grid, p):
-    """Fit P = 1 / (1 + exp(-(g - g_c) / s)); returns (g_c, s). (Cell 1; B4 printout only.)"""
+def logistic_fit(grid: Sequence[float], p: Sequence[float]) -> tuple[float, float]:
+    """Fit P = 1 / (1 + exp(-(g - g_c) / s)) to a growth curve; returns (g_c, s).
+
+    Used only for a log line of the complexity sweep.
+    """
     from scipy.optimize import curve_fit
 
-    f = lambda g, gc, s: 1 / (1 + np.exp(-(g - gc) / s))
-    (gc, s), _ = curve_fit(f, grid, p, p0=[np.interp(0.5, p, grid), 0.05],
-                           bounds=([0, 1e-4], [1, 1]), maxfev=10_000)
-    return gc, s
+    def logistic(g, g_c, s):
+        return 1 / (1 + np.exp(-(g - g_c) / s))
+
+    (g_c, s), _ = curve_fit(logistic, grid, p, p0=[np.interp(0.5, p, grid), 0.05],
+                            bounds=([0, 1e-4], [1, 1]), maxfev=10_000)
+    return g_c, s
 
 
-# ---------------------------------------------------------------- B3
-def essentiality(ns):
-    """B3: essential internal reactions on the complete (E_complete) and reference minimal
-    (E_minimal) medium, and essential exchanges on the complete medium (E_m).
-    Returns dict(E_complete, E_minimal, E_m) and the sorted reaction IDs behind each count
-    (ids_complete, ids_minimal, ids_m)."""
+@dataclass
+class Essentiality:
+    """Essential reactions (knockout stops growth) and the ids behind each count."""
+    n_essential_complete: int        # E: internal reactions, complete medium
+    n_essential_minimal: int         # internal reactions, reference minimal medium
+    n_essential_exchanges: int       # E_m: exchanges, complete medium
+    ids_complete: list[str]
+    ids_minimal: list[str]
+    ids_exchanges: list[str]
+
+    def as_record(self) -> dict:
+        """The fields under the data keys of model_summary_<model>.json."""
+        return dict(E_complete=self.n_essential_complete, E_minimal=self.n_essential_minimal,
+                    E_m=self.n_essential_exchanges, ids_complete=self.ids_complete,
+                    ids_minimal=self.ids_minimal, ids_m=self.ids_exchanges)
+
+
+def essentiality(setup) -> Essentiality:
+    """Single knockouts of every internal reaction (complete and minimal medium) and of
+    every exchange (complete medium) (notebook B3)."""
     from cobra.flux_analysis import single_reaction_deletion
 
     from .model import EPS, grows_with_nutrients
 
-    model, internal, exchanges = ns.model, ns.internal, ns.exchanges
+    model, internal, exchanges = setup.model, setup.internal, setup.exchanges
     with model:
-        ko = single_reaction_deletion(model, reaction_list=internal)
-    E_complete = int((ko["growth"].fillna(0) < EPS).sum())
+        knockouts_complete = single_reaction_deletion(model, reaction_list=internal)
     with model:
-        model.medium = ns.ref_medium
-        ko_min = single_reaction_deletion(model, reaction_list=internal)
-    E_minimal = int((ko_min["growth"].fillna(0) < EPS).sum())
-    ids_m = [rxn_id for rxn_id in exchanges
-             if not grows_with_nutrients(model, set(exchanges) - {rxn_id}, exchanges)]
+        model.medium = setup.ref_medium
+        knockouts_minimal = single_reaction_deletion(model, reaction_list=internal)
+    essential_exchanges = [rid for rid in exchanges
+                           if not grows_with_nutrients(model, set(exchanges) - {rid}, exchanges)]
 
-    def ids(df):   # single_reaction_deletion's "ids" column holds one-element sets
+    def essential_ids(df) -> list[str]:
+        # single_reaction_deletion's "ids" column holds one-element sets
         return sorted(next(iter(i)) for i in df.loc[df["growth"].fillna(0) < EPS, "ids"])
 
-    return dict(E_complete=E_complete, E_minimal=E_minimal, E_m=len(ids_m),
-                ids_complete=ids(ko), ids_minimal=ids(ko_min), ids_m=sorted(ids_m))
+    ids_complete, ids_minimal = essential_ids(knockouts_complete), essential_ids(knockouts_minimal)
+    return Essentiality(len(ids_complete), len(ids_minimal), len(essential_exchanges),
+                        ids_complete, ids_minimal, sorted(essential_exchanges))
 
 
-# ---------------------------------------------------------------- B4
-def complexity_sweep(ns, n_reps=100, seed=1, log=None):
-    """B4: one random order of internal reactions per replicate; keeping the first n is
-    monotone, so phi*_i comes from ~log2(N) FBA solves.
-    Returns (orders, nstar_fba): int arrays of shape (n_reps, N) and (n_reps,)."""
+def complexity_sweep(setup, n_reps: int = 100, seed: int = 1,
+                     log: Log = None) -> tuple[np.ndarray, np.ndarray]:
+    """Per-replicate complexity threshold over random reaction orders (notebook B4).
+
+    Replicate i keeps the first n reactions of a random order. Growth is monotone in n,
+    so the threshold n*_i comes from bisection (about log2(N) FBA solves).
+    Returns (orders, threshold_index): int arrays of shape (n_reps, N) and (n_reps,).
+    """
     from .model import grows_without
 
-    model, internal = ns.model, ns.internal
+    model, internal = setup.model, setup.internal
     rng = np.random.default_rng(seed)
-    N = len(internal)
-    orders, nstar_fba = [], []
-    prog = Progress(n_reps, "complexity", log)
-    for i in range(n_reps):
-        order = rng.permutation(N)
-        off_after = lambda n: [internal[j] for j in order[n:]]   # knock out all after n
-        nstar_fba.append(bisect_threshold(lambda n: grows_without(model, off_after(n)), N))
+    n_internal = len(internal)
+    orders, threshold_index = [], []
+    progress = Progress(n_reps, "complexity", log)
+    for _ in range(n_reps):
+        order = rng.permutation(n_internal)
+
+        def grows_keeping(n: int) -> bool:
+            return grows_without(model, [internal[k] for k in order[n:]])
+
+        threshold_index.append(bisect_threshold(grows_keeping, n_internal))
         orders.append(order)
-        prog.step()
-    return np.array(orders), np.array(nstar_fba)
+        progress.step()
+    return np.array(orders), np.array(threshold_index)
 
 
-# ---------------------------------------------------------------- B7
-def richness_sweep(ns, n_reps=100, seed=2, log=None):
-    """B7: one random order of exchanges per replicate, all internal reactions present;
-    threshold n*_f,i = fewest open exchanges (first in the order) that allow growth.
-    Returns nstar_f, an int array of shape (n_reps,); f*_i = nstar_f / M."""
+def richness_sweep(setup, n_reps: int = 100, seed: int = 2, log: Log = None) -> np.ndarray:
+    """Per-replicate richness threshold over random nutrient orders (notebook B7).
+
+    Every internal reaction is present. The threshold n*_f,i is the fewest open exchanges
+    (first in the replicate's order) that allow growth; f*_i = n*_f,i / M.
+    Returns an int array of shape (n_reps,).
+    """
     from .model import grows_with_nutrients
 
-    model, exchanges = ns.model, ns.exchanges
+    model, exchanges = setup.model, setup.exchanges
     rng = np.random.default_rng(seed)
-    M = len(exchanges)
-    nstar_f = []
-    prog = Progress(n_reps, "richness", log)
-    for i in range(n_reps):
-        ex_order = [exchanges[j] for j in rng.permutation(M)]
-        nstar_f.append(bisect_threshold(
-            lambda n: grows_with_nutrients(model, ex_order[:n], exchanges), M))
-        prog.step()
-    return np.array(nstar_f)
+    n_exchanges = len(exchanges)
+    threshold_index = []
+    progress = Progress(n_reps, "richness", log)
+    for _ in range(n_reps):
+        nutrient_order = [exchanges[j] for j in rng.permutation(n_exchanges)]
+        threshold_index.append(bisect_threshold(
+            lambda n: grows_with_nutrients(model, nutrient_order[:n], exchanges), n_exchanges))
+        progress.step()
+    return np.array(threshold_index)
 
 
-# ---------------------------------------------------------------- B8
-def joint_sweep(ns, f_vals, phi_vals, n_reps=20, seed=3, log=None):
-    """B8: joint (phi, f) phase diagram. Each replicate draws one reaction order, then one
-    nutrient order (in that RNG order); for each f the first int(f * M) exchanges are open
-    and phi is bisected. The notebooks used f_vals = linspace(0, 1, 25) and
-    phi_vals = linspace(0, 1, 25) (textbook) or linspace(0, 1, 50) (iML1515).
-    Returns viable, shape (len(f_vals), len(phi_vals)): fraction of replicates that grow."""
-    from .model import EPS, UPTAKE
+def joint_sweep(setup, richness_grid: Sequence[float], complexity_grid: Sequence[float],
+                n_reps: int = 20, seed: int = 3, log: Log = None) -> np.ndarray:
+    """Fraction of replicates that grow on the joint (richness, complexity) grid (notebook B8).
 
-    model, internal, exchanges = ns.model, ns.internal, ns.exchanges
-    N, M = len(internal), len(exchanges)
-    f_vals, phi_vals = np.asarray(f_vals), np.asarray(phi_vals)
+    Each replicate draws a reaction order and then a nutrient order. For each richness f the
+    first int(f * M) exchanges are open and the complexity threshold is found by bisection.
+    Returns an array of shape (len(richness_grid), len(complexity_grid)).
+    """
+    from .model import EPS
+
+    model, internal, exchanges = setup.model, setup.internal, setup.exchanges
+    n_internal, n_exchanges = len(internal), len(exchanges)
+    richness_grid, complexity_grid = np.asarray(richness_grid), np.asarray(complexity_grid)
     rng = np.random.default_rng(seed)
-    viable = np.zeros((len(f_vals), len(phi_vals)))
-    prog = Progress(n_reps, "joint", log)
-    for i in range(n_reps):
-        order = rng.permutation(N)
-        ex_order = [exchanges[j] for j in rng.permutation(M)]
-        for a_, f in enumerate(f_vals):
-            open_ex = set(ex_order[:int(f * M)])
+    viable = np.zeros((len(richness_grid), len(complexity_grid)))
+    progress = Progress(n_reps, "joint", log)
+    for _ in range(n_reps):
+        order = rng.permutation(n_internal)
+        nutrient_order = [exchanges[j] for j in rng.permutation(n_exchanges)]
+        for a, f in enumerate(richness_grid):
+            open_ids = set(nutrient_order[:int(f * n_exchanges)])
 
-            def test(n):
+            def grows_keeping(n: int) -> bool:
                 with model:
-                    for rid in exchanges:
-                        model.reactions.get_by_id(rid).lower_bound = UPTAKE if rid in open_ex else 0.0
-                    for j in order[n:]:
-                        model.reactions.get_by_id(internal[j]).bounds = (0, 0)
+                    _open_only(model, exchanges, open_ids)
+                    for k in order[n:]:
+                        model.reactions.get_by_id(internal[k]).bounds = (0, 0)
                     return model.slim_optimize(error_value=0.0) > EPS
 
-            n_star = bisect_threshold(test, N)
-            viable[a_] += np.floor(phi_vals * N + 1e-9) >= n_star
-        prog.step()
-    viable /= n_reps
-    return viable
-
-
-binom_ci = wilson               # notebook name (cell 1)
-p_from_thresholds = p_grow      # notebook name (cell 1)
+            threshold = bisect_threshold(grows_keeping, n_internal)
+            viable[a] += np.floor(complexity_grid * n_internal + 1e-9) >= threshold
+        progress.step()
+    return viable / n_reps
