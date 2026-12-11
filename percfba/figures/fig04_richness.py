@@ -132,7 +132,7 @@ def make(target: str = "paper") -> Figure:
 
 
 def summary() -> dict[str, float | int | None]:
-    """FBA f*, null E_m/(E_m+1), KS p vs Beta(E_m, 1), mean-field f_c and S(f) range, per model."""
+    """FBA f*, null mean E_m/(E_m+1) and SD, KS p vs Beta(E_m, 1), mean-field f_c and S(f) range, per model."""
     out = {}
     for model_id in MODELS:
         result, slug = load(model_id), style.MODEL_SLUG[model_id]
@@ -142,6 +142,7 @@ def summary() -> dict[str, float | int | None]:
             f"{slug}.f_star_mean": float(threshold.mean()),
             f"{slug}.f_star_sd": float(threshold.std(ddof=1)),
             f"{slug}.null_mean": result.null_mean,
+            f"{slug}.null_sd": float(stats.beta(E_m, 1).std()),   # SD of the Beta(E_m, 1) null
             f"{slug}.ks_p": float(stats.kstest(threshold, "beta", args=(E_m, 1)).pvalue),
             f"{slug}.f_c_mf": result.critical_richness,
             f"{slug}.S_min": float(result.producible_fraction.min()),

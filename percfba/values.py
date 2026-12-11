@@ -1,7 +1,9 @@
 """Every number the paper reports, in one place: out/paper/values.json and values.tex.
 
 Reads only the data folder (data/, or $PERCFBA_DATA): the figure modules' summary(),
-the mean-field inputs and data/network_stats_<model>.json (percfba.network_stats).
+the mean-field inputs, data/network_stats_<model>.json (percfba.network_stats),
+data/model_summary_<model>.json (`percfba.run essentiality`) and the randomized-structure
+ensembles data/random_structure_ensemble_<model>.npz (`percfba.run random-structure`).
 No FBA, no model loading.
 
     python -m percfba.values         # writes out/paper/values.{json,tex}, prints a count
@@ -67,14 +69,53 @@ def network() -> Group:
     return values, sources
 
 
+# E_m is left out: fig04.E_m already holds it, and a second key would rename its macro \EMCore
+MODEL_SUMMARY_KEYS = ["growth_complete", "growth_minimal", "n_internal", "n_exchanges",
+                      "E_complete", "E_minimal"]
+
+
+def model_summary() -> Group:
+    """Growth rates and essential-reaction counts per model (Table 1)."""
+    values, sources = {}, []
+    for model_id in MODELS:
+        path = paths.data(f"model_summary_{model_id}.json")
+        summary, slug = json.loads(path.read_text()), style.MODEL_SLUG[model_id]
+        values.update({f"{slug}.{key}": summary[key] for key in MODEL_SUMMARY_KEYS})
+        sources.append(path)
+    return values, sources
+
+
+def random_structure() -> Group:
+    """Table 2 "Rand." columns: mean and SD (ddof = 1) of each statistic over the D3 ensemble
+    of degree-preserving randomized networks, plus the real network's reachability, which
+    network_stats_<model>.json does not hold."""
+    values, sources = {}, []
+    for model_id in MODELS:
+        path = paths.data(f"random_structure_ensemble_{model_id}.npz")
+        slug = style.MODEL_SLUG[model_id]
+        with np.load(path, allow_pickle=True) as data:
+            for key in data.files:
+                if key.startswith("rand_"):
+                    values[f"{slug}.{key}_mean"] = float(data[key].mean())
+                    values[f"{slug}.{key}_sd"] = float(data[key].std(ddof=1))
+            values[f"{slug}.real_reach_pct"] = float(data["real_reach_pct"])
+            values[f"{slug}.real_stuck_mets"] = int(data["real_stuck_mets"])
+            values[f"{slug}.n_networks"] = int(len(data["seeds"]))
+        sources.append(path)
+    return values, sources
+
+
 def collect() -> dict[str, dict]:
     """{key: {value, source, function}} for every reported number.
 
-    Keys are "<group>.<model slug>.<name>", the group being "meanfield", "network" or the
-    figure number (e.g. "fig03"); each figure module contributes its summary()."""
+    Keys are "<group>.<model slug>.<name>", the group being "meanfield", "network", "model",
+    "randstruct" or the figure number (e.g. "fig03"); each figure module contributes its
+    summary()."""
     groups: list[tuple[str, str, Callable[[], Group]]] = [
         ("meanfield", "percfba.values.meanfield_inputs", meanfield_inputs),
-        ("network", "percfba.values.network", network)]
+        ("network", "percfba.values.network", network),
+        ("model", "percfba.values.model_summary", model_summary),
+        ("randstruct", "percfba.values.random_structure", random_structure)]
     for name in FIGURES:
         module = importlib.import_module(f"percfba.figures.{name}")
         groups.append((name.split("_")[0], f"{module.__name__}.summary",
