@@ -606,7 +606,7 @@ def run_random_ensemble(r):
                     f"{name}_n_prec": int(recs[0]["n_prec"])})
         for i, c in enumerate(rz.OUTCOME_CATS):
             log(f"  {c:36s}: {int((cat == i).sum()):4d}/{len(cat)}")
-    return res, cobra.Configuration().solver.interface.__name__
+    return res, cobra.Configuration().solver.__name__   # the module, e.g. optlang.gurobi_interface
 
 
 def run_random_structure(r):
@@ -673,7 +673,7 @@ def run_random_layout(r):
                rand_seed=r["seed"], layout_seed=r["layout_seed"],
                layout_iterations=r["layout_iterations"], biomass_check=r["biomass"],
                model_source="cobra bundled textbook" if mid == "textbook" else "BiGG")
-    return res, cobra.Configuration().solver.interface.__name__
+    return res, cobra.Configuration().solver.__name__   # the module, e.g. optlang.gurobi_interface
 
 
 # ---------------------------------------------------------------- main
