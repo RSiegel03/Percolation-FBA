@@ -83,6 +83,13 @@ class NetworkLayout:
     def biomass_node(self) -> int:
         return int(np.flatnonzero(self.objective)[0])
 
+    @property
+    def n_precursors_reached(self) -> int:
+        """Biomass precursors that network expansion reaches from the medium (+ ATP/H2O),
+        counting the medium inputs themselves ("53 of 66" for the real iML1515)."""
+        reached = (self.reach_reachable | self.reach_inputs).astype(bool)
+        return int((self.precursor_needed.astype(bool) & reached).sum())
+
 
 # NetworkLayout field -> .npz key suffix, where they differ
 _DATA_KEY = {"position": "pos", "n_stuck_metabolites": "stuck_mets",
@@ -113,12 +120,14 @@ def report(names: np.ndarray, networks: dict[str, NetworkLayout]) -> str:
     for network in NETWORKS:
         layout = networks[network]
         made, needed = int(layout.precursor_made.sum()), int(layout.precursor_needed.sum())
+        reached = layout.n_precursors_reached
         missing = ", ".join(names[layout.precursor_missing]) or "none"
         lines.append(
             f"{network}: SCC {layout.pct_scc:.1f}%, source {layout.pct_source:.1f}%, "
             f"sink {layout.pct_sink:.1f}%, isolated {layout.pct_isolated:.1f}% | "
             f"reachable {float(layout.reach_pct):.1f}%, "
-            f"stuck {int(layout.n_stuck_metabolites)} metabolites | precursors made {made}/{needed}, "
+            f"stuck {int(layout.n_stuck_metabolites)} metabolites | precursors reached {reached} of "
+            f"{needed} by network expansion, made {made}/{needed} by FBA, "
             f"missing: {missing} | growth {float(layout.growth):.1f}")
     return "\n".join(lines)
 
@@ -282,13 +291,12 @@ def summary() -> dict[str, float | int]:
     for network in NETWORKS:
         layout = networks[network]
         needed = layout.precursor_needed.astype(bool)
-        reached = (layout.reach_reachable | layout.reach_inputs).astype(bool)
         out.update({f"{network}.pct_{zone}": float(getattr(layout, f"pct_{zone}"))
                     for zone in ("scc", "source", "sink", "isolated")})
         out.update({f"{network}.reach_pct": float(layout.reach_pct),
                     f"{network}.stuck": int(layout.n_stuck_metabolites),
                     f"{network}.prec_needed": int(needed.sum()),
-                    f"{network}.prec_reached": int((needed & reached).sum()),
+                    f"{network}.prec_reached": layout.n_precursors_reached,
                     f"{network}.prec_made": int(layout.precursor_made.sum()),
                     f"{network}.growth": float(layout.growth)})
     return out

@@ -2127,6 +2127,20 @@
   ],
   "function": "percfba.figures.fig06_random_outcomes.summary"
  },
+ "fig06.core.pct_missing_few_strict": {
+  "value": null,
+  "source": [
+   "data/random_ensemble_1000.npz"
+  ],
+  "function": "percfba.figures.fig06_random_outcomes.summary"
+ },
+ "fig06.core.pct_missing_few_paths": {
+  "value": null,
+  "source": [
+   "data/random_ensemble_1000.npz"
+  ],
+  "function": "percfba.figures.fig06_random_outcomes.summary"
+ },
  "fig06.iml1515.n_prec": {
   "value": 66,
   "source": [
@@ -2171,6 +2185,20 @@
  },
  "fig06.iml1515.missing_paths": {
   "value": 0.5816733067729084,
+  "source": [
+   "data/random_ensemble_1000.npz"
+  ],
+  "function": "percfba.figures.fig06_random_outcomes.summary"
+ },
+ "fig06.iml1515.pct_missing_few_strict": {
+  "value": 73.97078353253652,
+  "source": [
+   "data/random_ensemble_1000.npz"
+  ],
+  "function": "percfba.figures.fig06_random_outcomes.summary"
+ },
+ "fig06.iml1515.pct_missing_few_paths": {
+  "value": 97.7715877437326,
   "source": [
    "data/random_ensemble_1000.npz"
   ],

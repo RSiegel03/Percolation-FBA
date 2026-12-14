@@ -59,6 +59,22 @@ class EnsembleOutcomes:
         """Percent of seeds in which every precursor has a path (categories 0 and 1)."""
         return 100 * (self.outcome < 2).mean()
 
+    def pct_missing_few(self) -> tuple[float | None, float | None]:
+        """U10: percent of failing seeds that miss only 1-2 precursors.
+
+        Returns (strict, paths): `strict` over every seed that fails under strict Sv = 0
+        (outcome 1 or 2), counted with missing_sv0; `paths` over the seeds with a missing
+        path (outcome 2), counted with missing_paths. None where no seed fails that way."""
+        # failing seeds of each kind, and whether each misses 1 or 2 precursors
+        strict_fails, path_fails = self.outcome > 0, self.outcome == 2
+        few_strict = (self.missing_sv0 >= 1) & (self.missing_sv0 <= 2)
+        few_paths = (self.missing_paths >= 1) & (self.missing_paths <= 2)
+
+        # percentages, None when there is nothing to divide by
+        strict = float(100 * few_strict[strict_fails].mean()) if strict_fails.any() else None
+        paths = float(100 * few_paths[path_fails].mean()) if path_fails.any() else None
+        return strict, paths
+
     def missing(self, kind: str) -> np.ndarray:
         """missing_sv0 (kind="sv0") or missing_paths (kind="paths")."""
         return {"sv0": self.missing_sv0, "paths": self.missing_paths}[kind]
@@ -96,6 +112,9 @@ def report(n_seeds: int, results: dict[str, EnsembleOutcomes]) -> str:
                          f"paths only {result.missing_paths[fails].mean():.2f} of "
                          f"{result.n_precursors}; "
                          f"paths exist in {result.pct_paths_exist:.1f}% of all runs")
+            strict, paths = result.pct_missing_few()
+            lines.append(f"  missing only 1-2 precursors: {strict:.1f}% of strict failures, "
+                         + ("no path failures" if paths is None else f"{paths:.1f}% of path failures"))
     return "\n".join(lines)
 
 
@@ -164,7 +183,7 @@ def make(target: str = "paper") -> Figure:
 
 
 def summary() -> dict[str, float | int | None]:
-    """Outcome counts and missing-precursor means of the 1000-seed ensemble, per model."""
+    """Outcome counts, missing-precursor means and U10 shares of the 1000-seed ensemble, per model."""
     n_seeds, results = load()
     out = {"n": n_seeds}
     for model_id in MODELS:
@@ -175,7 +194,9 @@ def summary() -> dict[str, float | int | None]:
             f"{slug}.n_fail_sv": int(counts[1]), f"{slug}.n_fail_path": int(counts[2]),
             f"{slug}.pct_paths_exist": float(result.pct_paths_exist),
             f"{slug}.missing_strict": float(result.missing_sv0[fails].mean()) if fails.any() else None,
-            f"{slug}.missing_paths": float(result.missing_paths[fails].mean()) if fails.any() else None})
+            f"{slug}.missing_paths": float(result.missing_paths[fails].mean()) if fails.any() else None,
+            f"{slug}.pct_missing_few_strict": result.pct_missing_few()[0],   # U10
+            f"{slug}.pct_missing_few_paths": result.pct_missing_few()[1]})
     return out
 
 
