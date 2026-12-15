@@ -1,0 +1,6 @@
+# Docs site only (mkdocs build / serve). Separate from the analysis environments:
+# the API pages are read from source, so none of numpy, cobra or the data files are needed.
+mkdocs>=1.6,<2
+mkdocs-material>=9.5
+mkdocstrings[python]>=0.26
+mkdocs-jupyter>=0.25

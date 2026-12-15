@@ -1,0 +1,83 @@
+site_name: percfba — percolation and growth in metabolic networks
+site_description: Code, data and notebooks behind the MOCS1 (UVM, Fall 2026) percolation paper.
+docs_dir: docs
+repo_url: https://github.com/RSiegel03/Percolation-FBA
+edit_uri: ""
+
+theme:
+  name: material
+  features:
+    - navigation.sections
+    - navigation.top
+    - content.code.copy
+    - search.highlight
+  palette:
+    - scheme: default
+      toggle: {icon: material/brightness-7, name: Dark mode}
+    - scheme: slate
+      toggle: {icon: material/brightness-4, name: Light mode}
+
+nav:
+  - Home: index.md
+  - Getting started: getting-started.md
+  - Reproduce the paper: reproduce.md
+  - Concepts: VARIABLES.md
+  - Sweep CLI: sweeps.md
+  - API reference:
+      - api/index.md
+      - meanfield: api/meanfield.md
+      - sweeps: api/sweeps.md
+      - model: api/model.md
+      - randomize: api/randomize.md
+      - targeted: api/targeted.md
+      - network_stats: api/network_stats.md
+      - run: api/run.md
+      - values: api/values.md
+      - tables: api/tables.md
+      - provenance: api/provenance.md
+      - style: api/style.md
+      - paths: api/paths.md
+      - progress: api/progress.md
+      - figures: api/figures.md
+  - Notebooks:
+      - 00 Setup: notebooks/00_setup.ipynb
+      - 01 Network structure: notebooks/01_network_structure.ipynb
+      - 02 Mean field: notebooks/02_mean_field.ipynb
+      - 03 Complexity: notebooks/03_complexity.ipynb
+      - 04 Richness and phase: notebooks/04_richness_phase.ipynb
+      - 05 Randomized networks: notebooks/05_randomized.ipynb
+      - 06 Targeted removal: notebooks/06_targeted.ipynb
+      - 07 Paper values: notebooks/07_paper_values.ipynb
+  - Contributing: contributing.md
+  - Project history:
+      - Notes from the old notebooks: notebook_notes.md
+      - Reconcile plan: reconcile_plan.md
+
+markdown_extensions:
+  - admonition
+  - tables
+  - toc: {permalink: true}
+  - pymdownx.superfences
+  - pymdownx.highlight
+  - pymdownx.arithmatex: {generic: true}
+
+plugins:
+  - search
+  - mkdocs-jupyter:
+      include: ["*.ipynb"]    # only notebooks; the default also reads every .md
+      ignore: ["*.md"]        # with jupytext/pandoc, which floods the log with pandoc warnings
+      execute: false          # render the committed outputs; never run a notebook while building
+      include_source: true
+  - mkdocstrings:
+      handlers:
+        python:
+          paths: [.]          # read percfba/ from the repo root, statically (no import)
+          options:
+            docstring_style: numpy
+            show_source: true
+            show_root_heading: true
+            show_signature_annotations: true
+            separate_signature: true
+            members_order: source
+            merge_init_into_class: true
+            filters: ["!^_"]

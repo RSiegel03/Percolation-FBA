@@ -19,3 +19,8 @@ CLAUDE.md
 # random-ensemble checkpoints (deleted after a successful run)
 data/*.partial.json
 data/*.partial.json.tmp
+
+# docs site: local build environment and output (mkdocs)
+.venv-docs/
+site/
+.cache/
