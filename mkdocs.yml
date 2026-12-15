@@ -1,5 +1,6 @@
 site_name: percfba — percolation and growth in metabolic networks
 site_description: Code, data and notebooks behind the MOCS1 (UVM, Fall 2026) percolation paper.
+site_url: https://rsiegel03.github.io/Percolation-FBA/ 
 docs_dir: docs
 repo_url: https://github.com/RSiegel03/Percolation-FBA
 edit_uri: ""
