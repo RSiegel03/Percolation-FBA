@@ -1479,6 +1479,30 @@
   ],
   "function": "percfba.figures.fig02_meanfield_fitted.summary"
  },
+ "fig02.core.empirical.S_at_1": {
+  "value": 0.9225902997330484,
+  "source": [
+   "data/meanfield_inputs_textbook.npz",
+   "data/meanfield_inputs_iML1515.npz"
+  ],
+  "function": "percfba.figures.fig02_meanfield_fitted.summary"
+ },
+ "fig02.core.empirical.Sk_at_1": {
+  "value": 0.3802827349339747,
+  "source": [
+   "data/meanfield_inputs_textbook.npz",
+   "data/meanfield_inputs_iML1515.npz"
+  ],
+  "function": "percfba.figures.fig02_meanfield_fitted.summary"
+ },
+ "fig02.core.empirical.phi_c": {
+  "value": 0.4325,
+  "source": [
+   "data/meanfield_inputs_textbook.npz",
+   "data/meanfield_inputs_iML1515.npz"
+  ],
+  "function": "percfba.figures.fig02_meanfield_fitted.summary"
+ },
  "fig02.iml1515.alpha": {
   "value": 2.1562609633950456,
   "source": [
@@ -1569,6 +1593,30 @@
  },
  "fig02.iml1515.f0.176.Sk_at_1": {
   "value": 0.005564760049804495,
+  "source": [
+   "data/meanfield_inputs_textbook.npz",
+   "data/meanfield_inputs_iML1515.npz"
+  ],
+  "function": "percfba.figures.fig02_meanfield_fitted.summary"
+ },
+ "fig02.iml1515.empirical.S_at_1": {
+  "value": 0.9302435551580049,
+  "source": [
+   "data/meanfield_inputs_textbook.npz",
+   "data/meanfield_inputs_iML1515.npz"
+  ],
+  "function": "percfba.figures.fig02_meanfield_fitted.summary"
+ },
+ "fig02.iml1515.empirical.Sk_at_1": {
+  "value": 0.01214498160513005,
+  "source": [
+   "data/meanfield_inputs_textbook.npz",
+   "data/meanfield_inputs_iML1515.npz"
+  ],
+  "function": "percfba.figures.fig02_meanfield_fitted.summary"
+ },
+ "fig02.iml1515.empirical.phi_c": {
+  "value": 0.8875000000000001,
   "source": [
    "data/meanfield_inputs_textbook.npz",
    "data/meanfield_inputs_iML1515.npz"

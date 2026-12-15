@@ -5,6 +5,8 @@ Fig. 1 again, with each model's own parameters instead of assumed ones:
   substrate pmf  the model's own (B2); grey = the synthetic [0, .3, .5, .2]
   k              the model's non-currency biomass precursors
   f              0.05 and 0.10, plus f_supplied (the model's complete medium)
+  thin black     the empirical producer pmf at f_supplied (reconcile M3): the pmf behind
+                 Table 1's phi_c and the S, S^k of Figs. 3 and 5; dot = its phi_c
 
 Reads only data/meanfield_inputs_<model>.npz (scripts/compute_meanfield_inputs.py); no
 cobra and no FBA: the mean-field fixed point (paper Sec. 3.2) is computed here
@@ -28,7 +30,7 @@ from matplotlib.figure import Figure
 from matplotlib.lines import Line2D
 
 from percfba import style, paths
-from percfba.meanfield import SYNTHETIC_SUB_PMF, solve, complexity_curve, pgf
+from percfba.meanfield import SYNTHETIC_SUB_PMF, Curve, solve, complexity_curve, pgf
 
 MODELS = ["textbook", "iML1515"]
 COMPLEXITY_GRID = np.linspace(0, 1, 401)
@@ -36,6 +38,7 @@ MAP_COMPLEXITY_GRID, MAP_SUPPLY_GRID = np.linspace(0, 1, 101), np.linspace(0, 0.
 SUPPLY_LINESTYLES = [":", "--", "-"]          # f = 0.05, 0.10, complete medium
 MODEL_PMF_COLOR = style.C["meanfield_S"]["color"]
 SYNTHETIC_PMF_COLOR = "0.6"                   # grey = synthetic substrate pmf
+EMPIRICAL_PMF_STYLE = dict(color="k", lw=0.7)  # thin black = empirical producer pmf
 
 
 @dataclass
@@ -45,6 +48,7 @@ class FittedCurves:
     supply_styles : [(f, line style)] for f = 0.05, 0.10, f_supplied (rounded to 3 places).
     curves : {f: (S with the model's substrate pmf, S with the synthetic one)} on COMPLEXITY_GRID.
     producible_map : S over (MAP_SUPPLY_GRID, MAP_COMPLEXITY_GRID), model pmfs.
+    empirical : S(phi) and phi_c at f_supplied with the empirical producer pmf (M3).
     """
     model_id: str
     n_precursors: int
@@ -56,6 +60,7 @@ class FittedCurves:
     supply_styles: list[tuple[float, str]]
     curves: dict[float, tuple[np.ndarray, np.ndarray]]
     producible_map: np.ndarray
+    empirical: Curve
 
 
 def inputs() -> list[Path]:
@@ -67,6 +72,7 @@ def load(model_id: str) -> FittedCurves:
     data = np.load(paths.data(f"meanfield_inputs_{model_id}.npz"))
     substrate_pmf, producer_pmf = data["sub_pmf"], data["zipf_prod_pmf"]
     f_supplied = float(data["f_supplied"])
+    empirical = complexity_curve(COMPLEXITY_GRID, f_supplied, substrate_pmf, data["prod_pmf"])
     supply_styles = list(zip([0.05, 0.10, round(f_supplied, 3)], SUPPLY_LINESTYLES))
     curves = {supplied: (complexity_curve(COMPLEXITY_GRID, supplied, substrate_pmf, producer_pmf)[0],
                          complexity_curve(COMPLEXITY_GRID, supplied, SYNTHETIC_SUB_PMF, producer_pmf)[0])
@@ -79,7 +85,8 @@ def load(model_id: str) -> FittedCurves:
                         zipf_alpha=float(data["zipf_alpha"]),
                         zipf_alpha_se=float(data["zipf_alpha_se"]), zipf_n=int(data["zipf_n"]),
                         zipf_p0=float(data["zipf_p0"]), f_supplied=f_supplied,
-                        supply_styles=supply_styles, curves=curves, producible_map=producible_map)
+                        supply_styles=supply_styles, curves=curves, producible_map=producible_map,
+                        empirical=empirical)
 
 
 def report(result: FittedCurves) -> str:
@@ -92,13 +99,17 @@ def report(result: FittedCurves) -> str:
     for supplied, (S, S_syn) in result.curves.items():
         lines.append(f"  {supplied:5.3f}   {S[-1]:8.3f}   {S[-1] ** k:10.3g}   {S_syn[-1]:12.3f}"
                      f"   {S_syn[-1] ** k:14.3g}")
+    S_emp, phi_c = result.empirical
+    lines.append(f"  empirical producer pmf, f_supplied: S(phi=1) = {S_emp[-1]:.3f}, "
+                 f"S^k = {S_emp[-1] ** k:.3g}, phi_c = {phi_c}")
     return "\n".join(lines)
 
 
 # ---------------------------------------------------------------- legends
 def pmf_handles() -> list[Line2D]:
     return [Line2D([], [], color=MODEL_PMF_COLOR, label="model substrate pmf"),
-            Line2D([], [], color=SYNTHETIC_PMF_COLOR, label="synthetic substrate pmf")]
+            Line2D([], [], color=SYNTHETIC_PMF_COLOR, label="synthetic substrate pmf"),
+            Line2D([], [], **EMPIRICAL_PMF_STYLE, label="empirical producer pmf")]
 
 
 def supply_handles() -> list[Line2D]:
@@ -114,6 +125,10 @@ def panel_producible(ax: Axes, result: FittedCurves, legend: bool | str = True) 
         S, S_syn = result.curves[supplied]
         ax.plot(COMPLEXITY_GRID, S_syn, color=SYNTHETIC_PMF_COLOR, ls=ls)
         ax.plot(COMPLEXITY_GRID, S, color=MODEL_PMF_COLOR, ls=ls)
+    S_emp, phi_c = result.empirical
+    ax.plot(COMPLEXITY_GRID, S_emp, **EMPIRICAL_PMF_STYLE)
+    if phi_c is not None:   # dot at the jump: Table 1's phi_c
+        ax.plot(phi_c, np.interp(phi_c, COMPLEXITY_GRID, S_emp), "o", color="k", ms=2.5)
     ax.set(xlim=(0, 1), ylim=(0, 1.02), xlabel=style.LABEL["phi"], ylabel=style.LABEL["S"])
     style.note(ax, rf"$\alpha$ = {result.zipf_alpha:.2f} $\pm$ {result.zipf_alpha_se:.2f}" "\n"
                rf"$n$ = {result.zipf_n}, $p_0$ = {result.zipf_p0:.3f}")
@@ -127,6 +142,7 @@ def panel_viability(ax: Axes, result: FittedCurves, legend: bool | str = True) -
         S, S_syn = result.curves[supplied]
         ax.plot(COMPLEXITY_GRID, S_syn ** k, color=SYNTHETIC_PMF_COLOR, ls=ls)
         ax.plot(COMPLEXITY_GRID, S ** k, color=MODEL_PMF_COLOR, ls=ls)
+    ax.plot(COMPLEXITY_GRID, result.empirical.producible_fraction ** k, **EMPIRICAL_PMF_STYLE)
     ax.set_yscale("symlog", linthresh=1e-5)   # S^k is tiny for k = 61
     ax.set(xlim=(0, 1), ylim=(0, 1.5), xlabel=style.LABEL["phi"],
            ylabel=r"$P_{\rm grow} \approx S^k$")
@@ -192,6 +208,10 @@ def summary() -> dict[str, float | int]:
         for supplied, (S, _) in result.curves.items():
             out[f"{slug}.f{supplied:g}.S_at_1"] = float(S[-1])
             out[f"{slug}.f{supplied:g}.Sk_at_1"] = float(S[-1] ** result.n_precursors)
+        S_emp, phi_c = result.empirical   # M3: empirical producer pmf at f_supplied
+        out.update({f"{slug}.empirical.S_at_1": float(S_emp[-1]),
+                    f"{slug}.empirical.Sk_at_1": float(S_emp[-1] ** result.n_precursors),
+                    f"{slug}.empirical.phi_c": phi_c})
     return out
 
 
