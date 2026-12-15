@@ -27,10 +27,19 @@ def get_internal_centrality_scores(graph: nx.DiGraph,
     `internal` and that can carry flux (ub > 0). A reversible reaction has two nodes
     (_fwd / _rev); its score is the larger of the two. Reactions without a scored node get 0.
 
+    Parameters
+    ----------
+    graph : networkx.DiGraph
+        Bipartite graph (`percfba.model.model_to_graph` format).
+    internal : sequence of str
+        Internal reaction ids to score.
+
     Returns
     -------
-    {metric: {reaction id: score}} for metrics "Degree", "Excess Degree" (degree - 1,
-    floored at 0), "Betweenness" (normalized) and "Closeness" (mean of in- and out-closeness).
+    dict
+        {metric: {reaction id: score}} for metrics "Degree", "Excess Degree" (degree - 1,
+        floored at 0), "Betweenness" (normalized) and "Closeness" (mean of in- and
+        out-closeness).
     """
     internal_set = set(internal)
     directed_reactions = [n for n in reaction_nodes(graph)
@@ -62,6 +71,24 @@ def heavy_tail_removal_order(reaction_ids: Sequence[str], scores: dict[str, floa
     Weights are (score / max score + SCORE_FLOOR)^alpha times Pareto(pareto_shape) noise;
     the order is drawn without replacement with probabilities proportional to the weights.
     The first reactions of the list are removed first.
+
+    Parameters
+    ----------
+    reaction_ids : sequence of str
+        Reactions to order.
+    scores : dict of str to float
+        Centrality score per reaction (one metric of `get_internal_centrality_scores`).
+    rng : numpy.random.Generator
+        Source of the Pareto noise and the draw.
+    alpha : float, default 2.5
+        Exponent on the normalised score; larger means stricter targeting.
+    pareto_shape : float, default 2.0
+        Shape of the Pareto noise; smaller means heavier-tailed noise.
+
+    Returns
+    -------
+    list of str
+        All of `reaction_ids`, in removal order.
     """
     values = np.array([scores[r] for r in reaction_ids], dtype=float)
     if values.max() > 0:

@@ -34,6 +34,18 @@ def bisect_threshold(test: Callable[[int], bool], n_max: int) -> int:
 
     The test must be False ... False True ... True in n. Returns n_max + 1 if test(n_max)
     is False. Needs about log2(n_max) calls of `test`.
+
+    Parameters
+    ----------
+    test : callable
+        test(n) -> bool, monotone in n (e.g. "grows with the first n reactions kept").
+    n_max : int
+        Largest n to try, >= 0.
+
+    Returns
+    -------
+    int
+        The threshold n*, in [0, n_max + 1].
     """
     if not test(n_max):
         return n_max + 1
@@ -50,7 +62,19 @@ def bisect_threshold(test: Callable[[int], bool], n_max: int) -> int:
 def wilson(p: np.ndarray, n: int, z: float = 1.96) -> tuple[np.ndarray, np.ndarray]:
     """Wilson score interval (95 % for z = 1.96) for a proportion p from n replicates.
 
-    Returns (lower, upper) arrays.
+    Parameters
+    ----------
+    p : numpy.ndarray
+        Observed proportions in [0, 1], any shape.
+    n : int
+        Replicates behind each proportion.
+    z : float, default 1.96
+        Normal quantile of the interval.
+
+    Returns
+    -------
+    lower, upper : numpy.ndarray
+        Interval bounds, same shape as p.
     """
     p = np.asarray(p, float)
     centre = (p + z**2 / (2 * n)) / (1 + z**2 / n)
@@ -63,12 +87,40 @@ def p_grow(threshold_index: Sequence[int], n_total: int, grid: Sequence[float]) 
 
     Replicate i grows at fraction g if floor(g * n_total) >= threshold_index[i]
     (the 1e-9 guards against g * n_total landing just below an integer).
+
+    Parameters
+    ----------
+    threshold_index : sequence of int
+        Per-replicate threshold n*_i, shape (n_reps,).
+    n_total : int
+        N (reactions) or M (exchanges): the count the grid fractions refer to.
+    grid : sequence of float
+        Fractions phi or f in [0, 1], shape (n_grid,).
+
+    Returns
+    -------
+    numpy.ndarray
+        P_grow at each grid point, shape (n_grid,).
     """
     keep = np.floor(np.asarray(grid) * n_total + 1e-9)
     return (keep[None, :] >= np.asarray(threshold_index)[:, None]).mean(axis=0)
 
 
 class MuSweep(NamedTuple):
+    """Growth rate along complexity, returned by `mu_sweep`.
+
+    Attributes
+    ----------
+    growth_rate : numpy.ndarray
+        mu[i, j] = growth / full growth, shape (n_reps, n_grid); NaN where replicate i
+        does not grow.
+    mean_growth_rate : numpy.ndarray
+        mu_bar[j], mean over growing replicates, shape (n_grid,).
+    growth_rate_sd : numpy.ndarray
+        SD over growing replicates (ddof = 1), shape (n_grid,).
+    n_not_viable : numpy.ndarray
+        Replicates that do not grow at each grid point, shape (n_grid,).
+    """
     growth_rate: np.ndarray        # mu[i, j], NaN where replicate i does not grow
     mean_growth_rate: np.ndarray   # mu_bar[j], mean over growing replicates
     growth_rate_sd: np.ndarray     # SD over growing replicates (ddof = 1)
@@ -84,6 +136,30 @@ def mu_sweep(model, internal: Sequence[str], orders: np.ndarray,
     For replicate i, the reactions internal[orders[i][n:]] are knocked out with
     n = int(phi * n_internal), and mu[i, j] = growth / full_growth_rate. FBA runs only where
     the replicate grows (n >= threshold_index[i]), so no bisection is needed.
+
+    Parameters
+    ----------
+    model : cobra.Model
+        Model on the complete medium.
+    internal : sequence of str
+        Internal reaction ids, length N.
+    orders : numpy.ndarray
+        Reaction orders of the complexity sweep, shape (n_reps, N).
+    threshold_index : sequence of int
+        n*_i from the complexity sweep, shape (n_reps,).
+    n_internal : int
+        N.
+    complexity_grid : sequence of float
+        phi values in [0, 1], shape (n_grid,).
+    full_growth_rate : float
+        Growth with every reaction present (1/h), used to normalise mu.
+    log : callable, optional
+        Progress printer; None for silence.
+
+    Returns
+    -------
+    MuSweep
+        Per-replicate mu and its mean, SD and non-viable count along phi.
     """
     mu = np.full((len(orders), len(complexity_grid)), np.nan)
     progress = Progress(len(orders), "mu", log)
@@ -104,6 +180,20 @@ def mu_stats(mu: np.ndarray, axis: int = 0) -> tuple[np.ndarray, np.ndarray, np.
     """Mean, SD (ddof = 1) and count of growing replicates along `axis`; NaN = not growing.
 
     The SD is NaN where fewer than two replicates grow.
+
+    Parameters
+    ----------
+    mu : numpy.ndarray
+        Growth rates, NaN where a replicate does not grow.
+    axis : int, default 0
+        Replicate axis.
+
+    Returns
+    -------
+    mean, sd : numpy.ndarray
+        Mean and SD over growing replicates.
+    n_viable : numpy.ndarray
+        Number of growing replicates.
     """
     n_viable = np.isfinite(mu).sum(axis=axis)
     with warnings.catch_warnings():
@@ -115,7 +205,22 @@ def mu_stats(mu: np.ndarray, axis: int = 0) -> tuple[np.ndarray, np.ndarray, np.
 # replay the random number generator exactly as those sweeps consume it (bisection draws
 # no random numbers), so the growth rates are measured on the same replicates.
 def richness_orders(exchanges: Sequence[str], n_reps: int, seed: int = 2) -> list[list[str]]:
-    """The richness sweep's nutrient order (exchange ids) for each replicate."""
+    """The richness sweep's nutrient order (exchange ids) for each replicate.
+
+    Parameters
+    ----------
+    exchanges : sequence of str
+        Exchange reaction ids, length M, in the order the sweep used.
+    n_reps : int
+        Replicates.
+    seed : int, default 2
+        Seed of the richness sweep.
+
+    Returns
+    -------
+    list of list of str
+        n_reps permutations of `exchanges`.
+    """
     rng = np.random.default_rng(seed)
     n_exchanges = len(exchanges)
     return [[exchanges[j] for j in rng.permutation(n_exchanges)] for _ in range(n_reps)]
@@ -123,7 +228,24 @@ def richness_orders(exchanges: Sequence[str], n_reps: int, seed: int = 2) -> lis
 
 def joint_orders(n_internal: int, exchanges: Sequence[str], n_reps: int,
                  seed: int = 3) -> list[tuple[np.ndarray, list[str]]]:
-    """The joint sweep's (reaction order, nutrient order) for each replicate."""
+    """The joint sweep's (reaction order, nutrient order) for each replicate.
+
+    Parameters
+    ----------
+    n_internal : int
+        N, internal reactions.
+    exchanges : sequence of str
+        Exchange reaction ids, length M.
+    n_reps : int
+        Replicates.
+    seed : int, default 3
+        Seed of the joint sweep.
+
+    Returns
+    -------
+    list of tuple
+        Per replicate: (reaction order, int array of shape (N,); nutrient order, list of M ids).
+    """
     rng = np.random.default_rng(seed)
     n_exchanges = len(exchanges)
     out = []
@@ -151,7 +273,26 @@ def mu_richness_sweep(model, exchanges: Sequence[str], nutrient_orders: Sequence
     (p_grow's rounding, as Fig. 4 uses); mu[i, j] = growth / full_growth_rate, NaN where the
     network does not grow. Richness is walked from high to low and stops at the first f
     without growth, because fewer nutrients cannot restore growth.
-    Returns mu, shape (len(nutrient_orders), len(richness_grid)).
+
+    Parameters
+    ----------
+    model : cobra.Model
+        Model on the complete medium.
+    exchanges : sequence of str
+        Exchange reaction ids, length M.
+    nutrient_orders : sequence of sequence of str
+        Per-replicate nutrient orders (`richness_orders`).
+    richness_grid : sequence of float
+        f values in [0, 1], shape (n_grid,).
+    full_growth_rate : float
+        Growth on the complete medium (1/h).
+    log : callable, optional
+        Progress printer.
+
+    Returns
+    -------
+    numpy.ndarray
+        mu, shape (n_reps, n_grid).
     """
     from .model import EPS
 
@@ -180,7 +321,26 @@ def mu_joint_sweep(model, internal: Sequence[str], exchanges: Sequence[str],
     the first floor(phi * N) reactions of the reaction order are kept. mu = growth /
     full_growth_rate, NaN where the network does not grow. Complexity is walked from high
     to low and stops at the first phi without growth.
-    Returns mu, shape (len(orders), len(richness_grid), len(complexity_grid)).
+
+    Parameters
+    ----------
+    model : cobra.Model
+        Model on the complete medium.
+    internal, exchanges : sequence of str
+        Internal (N) and exchange (M) reaction ids.
+    orders : sequence of tuple
+        Per-replicate (reaction order, nutrient order) from `joint_orders`.
+    richness_grid, complexity_grid : sequence of float
+        f and phi values, shapes (n_f,) and (n_phi,).
+    full_growth_rate : float
+        Growth on the complete medium (1/h).
+    log : callable, optional
+        Progress printer.
+
+    Returns
+    -------
+    numpy.ndarray
+        mu, shape (n_reps, n_f, n_phi).
     """
     from .model import EPS
 
@@ -209,6 +369,20 @@ def logistic_fit(grid: Sequence[float], p: Sequence[float]) -> tuple[float, floa
     """Fit P = 1 / (1 + exp(-(g - g_c) / s)) to a growth curve; returns (g_c, s).
 
     Used only for a log line of the complexity sweep.
+
+    Parameters
+    ----------
+    grid : sequence of float
+        Control-parameter values g.
+    p : sequence of float
+        P_grow at each g.
+
+    Returns
+    -------
+    g_c : float
+        Midpoint, in [0, 1].
+    s : float
+        Width, in [1e-4, 1].
     """
     from scipy.optimize import curve_fit
 
@@ -222,7 +396,19 @@ def logistic_fit(grid: Sequence[float], p: Sequence[float]) -> tuple[float, floa
 
 @dataclass
 class Essentiality:
-    """Essential reactions (knockout stops growth) and the ids behind each count."""
+    """Essential reactions (knockout stops growth) and the ids behind each count.
+
+    Attributes
+    ----------
+    n_essential_complete : int
+        E: essential internal reactions on the complete medium.
+    n_essential_minimal : int
+        Essential internal reactions on the reference minimal medium.
+    n_essential_exchanges : int
+        E_m: essential exchanges on the complete medium.
+    ids_complete, ids_minimal, ids_exchanges : list of str
+        The sorted reaction ids behind each count.
+    """
     n_essential_complete: int        # E: internal reactions, complete medium
     n_essential_minimal: int         # internal reactions, reference minimal medium
     n_essential_exchanges: int       # E_m: exchanges, complete medium
@@ -231,7 +417,13 @@ class Essentiality:
     ids_exchanges: list[str]
 
     def as_record(self) -> dict:
-        """The fields under the data keys of model_summary_<model>.json."""
+        """The fields under the data keys of model_summary_<model>.json.
+
+        Returns
+        -------
+        dict
+            Keys E_complete, E_minimal, E_m, ids_complete, ids_minimal, ids_m.
+        """
         return dict(E_complete=self.n_essential_complete, E_minimal=self.n_essential_minimal,
                     E_m=self.n_essential_exchanges, ids_complete=self.ids_complete,
                     ids_minimal=self.ids_minimal, ids_m=self.ids_exchanges)
@@ -239,7 +431,18 @@ class Essentiality:
 
 def essentiality(setup) -> Essentiality:
     """Single knockouts of every internal reaction (complete and minimal medium) and of
-    every exchange (complete medium) (notebook B3)."""
+    every exchange (complete medium) (notebook B3).
+
+    Parameters
+    ----------
+    setup : percfba.model.ModelSetup
+        Model on the complete medium, with its reaction lists and reference medium.
+
+    Returns
+    -------
+    Essentiality
+        E, E_m and the essential ids.
+    """
     from cobra.flux_analysis import single_reaction_deletion
 
     from .model import EPS, grows_with_nutrients
@@ -268,7 +471,23 @@ def complexity_sweep(setup, n_reps: int = 100, seed: int = 1,
 
     Replicate i keeps the first n reactions of a random order. Growth is monotone in n,
     so the threshold n*_i comes from bisection (about log2(N) FBA solves).
-    Returns (orders, threshold_index): int arrays of shape (n_reps, N) and (n_reps,).
+    Parameters
+    ----------
+    setup : percfba.model.ModelSetup
+        Model on the complete medium.
+    n_reps : int, default 100
+        Replicates (random orders).
+    seed : int, default 1
+        Seed of the orders.
+    log : callable, optional
+        Progress printer.
+
+    Returns
+    -------
+    orders : numpy.ndarray
+        Reaction orders as indices into `setup.internal`, int, shape (n_reps, N).
+    threshold_index : numpy.ndarray
+        n*_i, the fewest kept reactions that allow growth, int, shape (n_reps,).
     """
     from .model import grows_without
 
@@ -294,7 +513,21 @@ def richness_sweep(setup, n_reps: int = 100, seed: int = 2, log: Log = None) -> 
 
     Every internal reaction is present. The threshold n*_f,i is the fewest open exchanges
     (first in the replicate's order) that allow growth; f*_i = n*_f,i / M.
-    Returns an int array of shape (n_reps,).
+    Parameters
+    ----------
+    setup : percfba.model.ModelSetup
+        Model on the complete medium.
+    n_reps : int, default 100
+        Replicates.
+    seed : int, default 2
+        Seed of the nutrient orders.
+    log : callable, optional
+        Progress printer.
+
+    Returns
+    -------
+    numpy.ndarray
+        n*_f,i, int, shape (n_reps,).
     """
     from .model import grows_with_nutrients
 
@@ -317,7 +550,23 @@ def joint_sweep(setup, richness_grid: Sequence[float], complexity_grid: Sequence
 
     Each replicate draws a reaction order and then a nutrient order. For each richness f the
     first int(f * M) exchanges are open and the complexity threshold is found by bisection.
-    Returns an array of shape (len(richness_grid), len(complexity_grid)).
+    Parameters
+    ----------
+    setup : percfba.model.ModelSetup
+        Model on the complete medium.
+    richness_grid, complexity_grid : sequence of float
+        f and phi values in [0, 1], shapes (n_f,) and (n_phi,).
+    n_reps : int, default 20
+        Replicates.
+    seed : int, default 3
+        Seed of the orders.
+    log : callable, optional
+        Progress printer.
+
+    Returns
+    -------
+    numpy.ndarray
+        P_grow, shape (n_f, n_phi).
     """
     from .model import EPS
 

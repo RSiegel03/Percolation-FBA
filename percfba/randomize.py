@@ -100,7 +100,18 @@ def graph_to_model(graph: nx.DiGraph):
     """COBRA model with one irreversible reaction per reaction node of `graph`.
 
     Metabolites without edges are dropped. Bounds and objective coefficients come from the
-    node attributes that percfba.model.model_to_graph stores."""
+    node attributes that percfba.model.model_to_graph stores.
+
+    Parameters
+    ----------
+    graph : networkx.DiGraph
+        Bipartite graph in the `percfba.model.model_to_graph` format (real or rewired).
+
+    Returns
+    -------
+    cobra.Model
+        A new model; reversible reactions appear as two irreversible ones.
+    """
     import cobra
 
     model = cobra.Model(graph.graph.get("name", "graph_model"))
@@ -131,7 +142,22 @@ def graph_to_model(graph: nx.DiGraph):
 
 def distributed_spring_layout(graph: nx.DiGraph, seed: int = 42,
                               iterations: int = 50) -> dict[str, np.ndarray]:
-    """Spring layout in which edges between hubs pull less (weight 1 / sqrt(deg u * deg v))."""
+    """Spring layout in which edges between hubs pull less (weight 1 / sqrt(deg u * deg v)).
+
+    Parameters
+    ----------
+    graph : networkx.DiGraph
+        Graph to lay out (as undirected).
+    seed : int, default 42
+        Seed of the initial positions.
+    iterations : int, default 50
+        Spring-layout iterations.
+
+    Returns
+    -------
+    dict of str to numpy.ndarray
+        Node id -> (x, y) position.
+    """
     undirected = graph.to_undirected()
     for u, v in undirected.edges():
         undirected[u][v]["w_vis"] = 1.0 / np.sqrt(max(undirected.degree(u) * undirected.degree(v), 1))
@@ -156,7 +182,18 @@ def _reachable_from(graph: nx.DiGraph, sources: Iterable[str]) -> set[str]:
 
 def flow_zones(graph: nx.DiGraph) -> dict[str, set[str]]:
     """Bow-tie zones: the largest strongly connected component (scc), the nodes that reach it
-    (source), the nodes it reaches (sink), and the rest (isolated)."""
+    (source), the nodes it reaches (sink), and the rest (isolated).
+
+    Parameters
+    ----------
+    graph : networkx.DiGraph
+        Directed graph.
+
+    Returns
+    -------
+    dict of str to set of str
+        Keys "scc", "source", "sink", "isolated"; each node is in exactly one set.
+    """
     scc = max(nx.strongly_connected_components(graph), key=len)
     sinks = _reachable_from(graph, scc) - scc
     sources = _reachable_from(graph.reverse(copy=False), scc) - scc
@@ -174,12 +211,20 @@ def step_by_step_reachability(graph: nx.DiGraph, protect: Sequence[str] = PROTEC
     A reaction fires once all its substrates are reached; its products are then reached.
     Repeats until nothing changes. Graph only, no FBA.
 
+    Parameters
+    ----------
+    graph : networkx.DiGraph
+        Bipartite graph (`percfba.model.model_to_graph` format).
+    protect : sequence of str, default PROTECT_IML
+        Protected reactions (ATPM, biomass), excluded from the expansion.
+
     Returns
     -------
-    dict with node sets "inputs" (starting metabolites and exchange reactions), "reachable"
-    (metabolites reached later and reactions that fired), "stuck" (metabolites never reached
-    and reactions that never fired), plus "reach_pct" (% of metabolites reached) and
-    "stuck_mets_count".
+    dict
+        Node sets "inputs" (starting metabolites and exchange reactions), "reachable"
+        (metabolites reached later and reactions that fired) and "stuck" (metabolites never
+        reached and reactions that never fired); "reach_pct" (% of metabolites reached) and
+        "stuck_mets_count".
     """
     metabolites = [n for n, attrs in graph.nodes(data=True) if attrs["bipartite"] == 0]
     starting_inputs, exchanges = set(), set()
@@ -242,8 +287,19 @@ def _open_uptakes(model, graph: nx.DiGraph) -> None:
 def check_needed_biomass_metabolites(graph: nx.DiGraph, eps: float = GROWTH_EPS) -> dict:
     """FBA growth on all uptakes, and which biomass precursors can be made one at a time.
 
-    Returns a dict with "bio_node", "needed" (precursor ids), "made", "missing", "growth"
-    (1/h, 0 if below eps) and "active_rxns" (internal reactions carrying flux)."""
+    Parameters
+    ----------
+    graph : networkx.DiGraph
+        Bipartite graph (`percfba.model.model_to_graph` format).
+    eps : float, default GROWTH_EPS
+        Fluxes at or below this count as zero.
+
+    Returns
+    -------
+    dict
+        "bio_node" (biomass reaction node), "needed" (precursor ids), "made", "missing",
+        "growth" (1/h, 0 if below eps) and "active_rxns" (internal reactions carrying flux).
+    """
     biomass = _objective_node(graph)
     needed = sorted(graph.predecessors(biomass))
     model = graph_to_model(graph)
@@ -277,7 +333,26 @@ def figure_data(graph: nx.DiGraph, positions: dict, nodes: Sequence[str],
 
     Positions, undirected edges (pairs of node indices), flow-zone, reachability and
     objective masks, and with `biomass` (runs FBA) the biomass-precursor masks, growth and
-    the ids of missing precursors."""
+    the ids of missing precursors.
+
+    Parameters
+    ----------
+    graph : networkx.DiGraph
+        Real or rewired network.
+    positions : dict
+        Node id -> (x, y), shared by the real and rewired drawings.
+    nodes : sequence of str
+        Node order of every returned array.
+    protect : sequence of str, default PROTECT_IML
+        Protected reactions for the reachability expansion.
+    biomass : bool, default True
+        Also run FBA for the biomass-precursor checks.
+
+    Returns
+    -------
+    dict
+        Arrays keyed as in data/random_structure_<model>.npz without the real_/rand_ prefix.
+    """
     index = {n: i for i, n in enumerate(nodes)}
 
     def mask(members: Iterable[str]) -> np.ndarray:
@@ -358,8 +433,26 @@ def classify_one(base: nx.DiGraph, protect: Sequence[str], seed: int, biomass: s
     precursor has no production path. Precursors that cannot be drained are counted in
     each regime that fails.
 
-    Returns the record stored per seed: seed, plain_cat (an OUTCOME_CATS entry), mu_strict
-    (growth at Sv = 0, 1/h), missing_strict, missing_paths_only and n_prec.
+    Parameters
+    ----------
+    base : networkx.DiGraph
+        The real network's graph, rewired by `seed`.
+    protect : sequence of str
+        Reactions left out of the rewiring (ATPM, biomass).
+    seed : int
+        Rewiring seed.
+    biomass : str
+        Biomass reaction node id.
+    needed : sequence of str
+        Biomass precursor ids.
+    eps : float, default GROWTH_EPS
+        Fluxes at or below this count as zero.
+
+    Returns
+    -------
+    dict
+        The record stored per seed: seed, plain_cat (an `OUTCOME_CATS` entry), mu_strict
+        (growth at Sv = 0, 1/h), missing_strict, missing_paths_only and n_prec.
     """
     randomized = randomize_graph(base, protect=protect, seed=seed)
     model = graph_to_model(randomized)
@@ -399,7 +492,26 @@ def classify_one(base: nx.DiGraph, protect: Sequence[str], seed: int, biomass: s
 def classify_randomized_runs(base: nx.DiGraph, protect: Sequence[str], seeds: Sequence[int],
                              eps: float = GROWTH_EPS,
                              log: Callable[[str], None] | None = None) -> list[dict]:
-    """classify_one for each seed; a list of per-seed records (see classify_one)."""
+    """`classify_one` for each seed.
+
+    Parameters
+    ----------
+    base : networkx.DiGraph
+        The real network's graph.
+    protect : sequence of str
+        Reactions left out of the rewiring.
+    seeds : sequence of int
+        Rewiring seeds.
+    eps : float, default GROWTH_EPS
+        Fluxes at or below this count as zero.
+    log : callable, optional
+        Progress printer.
+
+    Returns
+    -------
+    list of dict
+        One `classify_one` record per seed.
+    """
     biomass = _objective_node(base)
     needed = sorted(base.predecessors(biomass))
     progress = Progress(len(seeds), "seeds", log)
@@ -415,5 +527,20 @@ def classify_chunk(model_id: str, base: nx.DiGraph, seeds: Sequence[int]) -> lis
 
     Every seed leaves ~3-5 MB of native cobra/optlang/Gurobi memory behind (iML1515;
     gc.collect() and disposing the Gurobi model do not free it), and only a process exit
-    returns it to the OS. Defined here, not in percfba.run, so it pickles by module name."""
+    returns it to the OS. Defined here, not in percfba.run, so it pickles by module name.
+
+    Parameters
+    ----------
+    model_id : str
+        "textbook" or "iML1515", selects the protected reactions.
+    base : networkx.DiGraph
+        The real network's graph.
+    seeds : sequence of int
+        This chunk's rewiring seeds.
+
+    Returns
+    -------
+    list of dict
+        One `classify_one` record per seed.
+    """
     return classify_randomized_runs(base, protect=PROTECT[model_id], seeds=[int(s) for s in seeds])

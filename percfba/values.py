@@ -142,7 +142,20 @@ def _camel(part: str) -> str:
 
 
 def macro_names(keys: list[str]) -> dict[str, str]:
-    """key 'fig03.core.phi_star_mean' -> 'PhiStarMeanCore' (group prefixed only on a clash)."""
+    """LaTeX macro name of every key, e.g. 'fig03.core.phi_star_mean' -> 'PhiStarMeanCore'.
+
+    The group (figure) is put in front only when two keys would otherwise share a name.
+
+    Parameters
+    ----------
+    keys : list of str
+        values.json keys.
+
+    Returns
+    -------
+    dict of str to str
+        Key -> macro name (letters only, without the backslash).
+    """
     def short(key: str) -> str:
         _group, *rest = key.split(".")
         rest = ["iml" if x == "iml1515" else x for x in rest]
@@ -165,6 +178,23 @@ def _tex(value: Value) -> str:
 
 
 def write(values: dict[str, dict]) -> list[Path]:
+    """Write out/paper/values.json and values.tex (one \\newcommand per key).
+
+    Parameters
+    ----------
+    values : dict
+        Output of `collect()`.
+
+    Returns
+    -------
+    list of pathlib.Path
+        The two files written.
+
+    Raises
+    ------
+    ValueError
+        If two keys map to the same macro name.
+    """
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "values.json").write_text(json.dumps(values, indent=1) + "\n")
     names = macro_names(list(values))
@@ -178,6 +208,7 @@ def write(values: dict[str, dict]) -> list[Path]:
 
 
 def main() -> None:
+    """Command line: `collect()` every value, `write()` the files and print the count."""
     values = collect()
     for path in write(values):
         print("wrote", path)

@@ -30,7 +30,18 @@ class _Lookup:
 
 def by_model(group_values: dict[str, float | int | str]) -> pd.DataFrame:
     """One `percfba.values` group ({"core.n_nodes": 213, "iml1515.n_nodes": 5252, ...}) as a
-    table: one row per statistic, one column per model."""
+    table: one row per statistic, one column per model.
+
+    Parameters
+    ----------
+    group_values : dict
+        Keys "<model slug>.<statistic>" -> value.
+
+    Returns
+    -------
+    pandas.DataFrame
+        Index = statistic, columns = model labels.
+    """
     # split each "<model slug>.<statistic>" key into (statistic, model) and pivot the models
     rows: dict[str, dict[str, float | int | str]] = {}
     for key, value in group_values.items():
@@ -60,7 +71,23 @@ def table1(found: dict[str, dict]) -> pd.DataFrame:
     """Table 1: network statistics, essentiality and thresholds, one column per model.
 
     Rows follow the paper's table; the "Reference media f" row is the mean-field supplied
-    fraction at richness f = 1 (plan row M1), and the max-chi row is dropped (decision D2)."""
+    fraction at richness f = 1 (plan row M1), and the max-chi row is dropped (decision D2).
+
+    Parameters
+    ----------
+    found : dict
+        Output of `percfba.values.collect()`.
+
+    Returns
+    -------
+    pandas.DataFrame
+        Formatted cells (strings), one row per table line, one column per model.
+
+    Raises
+    ------
+    KeyError
+        If a needed key is missing from `found`.
+    """
     look = _Lookup(found)
     rows: dict[str, dict[str, str]] = {}
     for slug, label in SLUGS.items():
@@ -118,7 +145,23 @@ def table2(found: dict[str, dict]) -> pd.DataFrame:
 
     "Rand." cells are the mean over the D3 ensemble of degree-preserving randomized networks
     (decision U3: Table 2 uses the ensemble mean, not the seed-0 network of Fig. 7). Rows
-    above the line are preserved by rewiring, so they hold one value for both columns."""
+    above the line are preserved by rewiring, so they hold one value for both columns.
+
+    Parameters
+    ----------
+    found : dict
+        Output of `percfba.values.collect()`.
+
+    Returns
+    -------
+    pandas.DataFrame
+        Formatted cells (strings), one row per table line; real and randomized columns per model.
+
+    Raises
+    ------
+    KeyError
+        If a needed key is missing from `found`.
+    """
     look = _Lookup(found)
     columns: dict[tuple[str, str], dict[str, str]] = {}
     for slug, label in SLUGS.items():

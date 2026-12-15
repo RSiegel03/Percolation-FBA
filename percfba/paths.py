@@ -16,6 +16,24 @@ DATA_DIR = ROOT / os.environ.get("PERCFBA_DATA", "data")   # ROOT / absolute pat
 
 
 def data(name: str) -> Path:
+    """Path of a file in the data folder (data/, or $PERCFBA_DATA), which must exist.
+
+    Parameters
+    ----------
+    name : str
+        File name inside the data folder, e.g. "complexity_textbook.npz".
+
+    Returns
+    -------
+    pathlib.Path
+        DATA_DIR / name.
+
+    Raises
+    ------
+    FileNotFoundError
+        If the file is missing. There is no fallback to the repo root, so a stray .npz
+        written there by an old notebook is never read.
+    """
     p = DATA_DIR / name
     if not p.exists():
         raise FileNotFoundError(f"{name} not found in {DATA_DIR}")

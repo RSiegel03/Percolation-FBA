@@ -28,7 +28,20 @@ WIDTH = {"paper_full": 7.0, "paper_half": 3.4}
 
 
 def size(width: str, aspect: float) -> tuple[float, float]:
-    """(w, h) for a named width and a height/width ratio."""
+    """Figure size for a named width and a height/width ratio.
+
+    Parameters
+    ----------
+    width : {"paper_full", "paper_half"}
+        7.0 in (full page) or 3.4 in (one column).
+    aspect : float
+        Height / width.
+
+    Returns
+    -------
+    tuple of float
+        (width, height) in inches, for `figsize`.
+    """
     w = WIDTH[width]
     return (w, w * aspect)
 
@@ -106,13 +119,31 @@ LABEL = {
 
 # ---------------------------------------------------------------- helpers
 def use(target: str) -> None:
-    """Reset matplotlib and apply the rcParams for a target (only 'paper')."""
+    """Reset matplotlib and apply the rcParams for a target.
+
+    Parameters
+    ----------
+    target : {"paper"}
+        Key of `RC`.
+    """
     mpl.rcdefaults()
     mpl.rcParams.update(RC[target])
 
 
 def panel_labels(axes, start: str = "a", x: float = -0.16, y: float = 1.02, **kw) -> None:
-    """(a), (b), ... at the same spot (axes coords, top-left) on every panel."""
+    """(a), (b), ... in bold at the same spot (axes coords, top-left) on every panel.
+
+    Parameters
+    ----------
+    axes : iterable of matplotlib.axes.Axes
+        Panels in label order.
+    start : str, default "a"
+        Letter of the first panel.
+    x, y : float
+        Label position in axes coordinates.
+    **kw
+        Passed to `Axes.text`.
+    """
     letters = "abcdefghijklmnopqrstuvwxyz"
     i0 = letters.index(start)
     for i, a in enumerate(axes):
@@ -125,6 +156,24 @@ def save_fig(fig, name: str, target: str = "paper", inputs=(), formats=None) -> 
     plus a LOWRES_DPI copy in out/<target>/lowres/ (the tracked one).
 
     The only function that should write a figure file.
+
+    Parameters
+    ----------
+    fig : matplotlib.figure.Figure
+        The figure.
+    name : str
+        File stem, e.g. "fig03_complexity".
+    target : str, default "paper"
+        Output folder under out/ and key of `DPI` and `FORMATS`.
+    inputs : iterable of path-like
+        Data files the figure reads, stored in the file metadata with the git hash.
+    formats : iterable of str, optional
+        File formats. Defaults to FORMATS[target] (pdf and png).
+
+    Returns
+    -------
+    list of pathlib.Path
+        Every file written.
     """
     src = " ".join(os.path.relpath(p, ROOT) for p in map(str, inputs))
     desc = f"git {git_hash()}; inputs: {src or '-'}"
@@ -143,7 +192,23 @@ def save_fig(fig, name: str, target: str = "paper", inputs=(), formats=None) -> 
 
 
 def legend_below(ax, ncol: int = 1, pad: float = 0.30, **kw):
-    """Legend centred under an axes (outside it), e.g. one per column of a grid."""
+    """Legend centred under an axes (outside it), e.g. one per column of a grid.
+
+    Parameters
+    ----------
+    ax : matplotlib.axes.Axes
+        Panel the legend belongs to.
+    ncol : int, default 1
+        Legend columns.
+    pad : float, default 0.30
+        Gap below the axes, in axes heights.
+    **kw
+        Passed to `Axes.legend`, e.g. handles.
+
+    Returns
+    -------
+    matplotlib.legend.Legend
+    """
     return ax.legend(loc="upper center", bbox_to_anchor=(0.5, -pad), ncol=ncol,
                      frameon=False, **kw)
 
@@ -154,9 +219,19 @@ def legend(ax, where: bool | str, loc: str = "best", ncol_below: int = 1,
 
     Parameters
     ----------
-    where : "below" puts it under the axes (legend_below, with ncol_below and pad_below);
+    ax : matplotlib.axes.Axes
+        The panel.
+    where : bool or "below"
+        "below" puts it under the axes (`legend_below`, with ncol_below and pad_below);
         any other true value puts it inside at `loc`; a false value draws no legend.
-    kw : passed to both, e.g. handles or title.
+    loc : str, default "best"
+        Matplotlib location for a legend inside the axes.
+    ncol_below : int, default 1
+        Columns of a legend below the axes.
+    pad_below : float, default 0.30
+        Gap below the axes, in axes heights.
+    **kw
+        Passed to both, e.g. handles or title.
     """
     if where == "below":
         legend_below(ax, ncol=ncol_below, pad=pad_below, **kw)
@@ -165,5 +240,15 @@ def legend(ax, where: bool | str, loc: str = "best", ncol_below: int = 1,
 
 
 def note(ax, text: str, **kw) -> None:
-    """Small text in the top-left corner of a panel (per-model numbers such as E, k, KS p)."""
+    """Small text in the top-left corner of a panel (per-model numbers such as E, k, KS p).
+
+    Parameters
+    ----------
+    ax : matplotlib.axes.Axes
+        The panel.
+    text : str
+        The note.
+    **kw
+        Passed to `Axes.text`.
+    """
     ax.text(0.04, 0.96, text, transform=ax.transAxes, ha="left", va="top", fontsize="small", **kw)

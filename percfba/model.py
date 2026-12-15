@@ -23,7 +23,25 @@ UPTAKE = -10.0    # lower bound of an open exchange (mmol/gDW/h)
 
 @dataclass
 class ModelSetup:
-    """A COBRA model on the complete medium, with its reaction classes."""
+    """A COBRA model on the complete medium, with its reaction classes. Built by `load`.
+
+    Attributes
+    ----------
+    model : cobra.Model
+        The model, on the complete medium (every exchange open for uptake).
+    model_id : str
+        "textbook" or a BiGG id such as "iML1515".
+    ref_medium : dict of str to float
+        The model's own (glucose minimal) medium: exchange id -> uptake bound.
+    exchanges : list of str
+        Exchange reaction ids (M of them).
+    objective_ids : set of str
+        Objective (biomass) reaction ids.
+    protected : set of str
+        Reactions never removed: boundary, objective, ATPM and biomass.
+    internal : list of str
+        Removable reactions (N of them), in model order.
+    """
     model: object               # cobra.Model, on the complete medium
     model_id: str               # "textbook" or a BiGG id such as "iML1515"
     ref_medium: dict            # the model's own (glucose minimal) medium: exchange id -> uptake
@@ -42,6 +60,16 @@ def model_to_graph(model) -> nx.DiGraph:
     irreversible nodes, R_fwd and R_rev (products and substrates swapped). Reaction nodes
     carry their bounds, objective coefficient, source reaction id and a 'kind'
     ("exchange", "objective" or "internal"), so the graph alone can rebuild the model.
+
+    Parameters
+    ----------
+    model : cobra.Model
+        Any COBRA model; its current bounds are stored on the reaction nodes.
+
+    Returns
+    -------
+    networkx.DiGraph
+        The bipartite graph.
     """
     G = nx.DiGraph(name=model.id, objective_direction=model.objective_direction)
 
@@ -71,7 +99,20 @@ def model_to_graph(model) -> nx.DiGraph:
 
 
 def reaction_nodes(G: nx.DiGraph, kind: str | None = None) -> list[str]:
-    """Reaction node ids in graph order, optionally only those of one kind."""
+    """Reaction node ids in graph order, optionally only those of one kind.
+
+    Parameters
+    ----------
+    G : networkx.DiGraph
+        Graph from `model_to_graph`.
+    kind : {"exchange", "objective", "internal"}, optional
+        Keep only reaction nodes of this kind. Defaults to every reaction node.
+
+    Returns
+    -------
+    list of str
+        Reaction node ids (R, or R_fwd / R_rev for reversible reactions).
+    """
     return [n for n, attrs in G.nodes(data=True)
             if attrs["bipartite"] == 1 and (kind is None or attrs["kind"] == kind)]
 
@@ -129,13 +170,34 @@ def load(model_id: str, timeout: float = 120, retries: int = 3,
 
 
 def set_complete_medium(model, exchanges: Iterable[str]) -> None:
-    """Richness f = 1: open every exchange for uptake (secretion is always allowed)."""
+    """Richness f = 1: open every exchange for uptake (secretion is always allowed).
+
+    Parameters
+    ----------
+    model : cobra.Model
+        Changed in place: each exchange's lower bound becomes `UPTAKE`.
+    exchanges : iterable of str
+        Exchange reaction ids.
+    """
     for rid in exchanges:
         model.reactions.get_by_id(rid).lower_bound = UPTAKE
 
 
 def grows_without(model, removed: Iterable[str]) -> bool:
-    """One FBA: does the model grow with the reactions in `removed` knocked out?"""
+    """One FBA: does the model grow with the reactions in `removed` knocked out?
+
+    Parameters
+    ----------
+    model : cobra.Model
+        Model with its medium set; restored on return.
+    removed : iterable of str
+        Reaction ids to knock out.
+
+    Returns
+    -------
+    bool
+        True if the optimal growth exceeds `EPS`.
+    """
     with model:
         for rid in removed:
             model.reactions.get_by_id(rid).bounds = (0, 0)
@@ -143,7 +205,22 @@ def grows_without(model, removed: Iterable[str]) -> bool:
 
 
 def grows_with_nutrients(model, open_ids: Iterable[str], exchanges: Iterable[str]) -> bool:
-    """One FBA: does the model grow with only the exchanges in `open_ids` open for uptake?"""
+    """One FBA: does the model grow with only the exchanges in `open_ids` open for uptake?
+
+    Parameters
+    ----------
+    model : cobra.Model
+        Model; its bounds are restored on return.
+    open_ids : iterable of str
+        Exchanges open for uptake.
+    exchanges : iterable of str
+        All exchange ids; those not in `open_ids` are closed for uptake.
+
+    Returns
+    -------
+    bool
+        True if the optimal growth exceeds `EPS`.
+    """
     open_ids = set(open_ids)
     with model:
         for rid in exchanges:

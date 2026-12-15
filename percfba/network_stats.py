@@ -50,7 +50,20 @@ def load_graph(model_id: str, sbml: str | None = None) -> nx.DiGraph:
     """Graph of the model with its bounds as loaded.
 
     `textbook` comes from cobra's bundled models; any other id from the SBML file `sbml` if
-    given, else from BiGG (percfba.model._download_bigg)."""
+    given, else from BiGG (percfba.model._download_bigg).
+
+    Parameters
+    ----------
+    model_id : str
+        "textbook" or a BiGG id such as "iML1515".
+    sbml : str, optional
+        Path of an SBML file to load instead.
+
+    Returns
+    -------
+    networkx.DiGraph
+        Graph from `percfba.model.model_to_graph`.
+    """
     import cobra
 
     if sbml is not None:
@@ -67,7 +80,24 @@ def path_lengths(graph: nx.DiGraph, n_sources: int | None = None,
                  seed: int = 42) -> tuple[float, int]:
     """Mean shortest-path length and diameter of the undirected graph (reachable pairs only).
 
-    Over all source nodes, or over `n_sources` of them drawn with random.Random(seed)."""
+    Over all source nodes, or over `n_sources` of them drawn with random.Random(seed).
+
+    Parameters
+    ----------
+    graph : networkx.DiGraph
+        Graph, treated as undirected.
+    n_sources : int, optional
+        Number of sampled source nodes. Defaults to all nodes.
+    seed : int, default 42
+        Seed of the source sample.
+
+    Returns
+    -------
+    mean_length : float
+        Mean shortest-path length over reachable pairs (edges).
+    diameter : int
+        Longest shortest path found.
+    """
     undirected = graph.to_undirected(as_view=True)
     nodes = list(graph.nodes)
     if n_sources is None or n_sources >= len(nodes):
@@ -84,7 +114,22 @@ def path_lengths(graph: nx.DiGraph, n_sources: int | None = None,
 
 
 def stats(graph: nx.DiGraph, n_sources: int | None = None, seed: int = 42) -> dict:
-    """The §4.1 / Table 2 statistics of `graph` (definitions in the module docstring; % in %)."""
+    """The §4.1 / Table 2 statistics of `graph` (definitions in the module docstring; % in %).
+
+    Parameters
+    ----------
+    graph : networkx.DiGraph
+        Real or rewired network.
+    n_sources : int, optional
+        Sampled path sources, passed to `path_lengths`. Defaults to all nodes.
+    seed : int, default 42
+        Seed of the source sample.
+
+    Returns
+    -------
+    dict
+        Statistic name -> value, as saved in data/network_stats_<model>.json.
+    """
     n_nodes, n_edges = graph.number_of_nodes(), graph.number_of_edges()
     metabolites = [n for n, attrs in graph.nodes(data=True) if attrs["bipartite"] == 0]
     reactions = [n for n, attrs in graph.nodes(data=True) if attrs["bipartite"] == 1]
@@ -117,7 +162,24 @@ def stats(graph: nx.DiGraph, n_sources: int | None = None, seed: int = 42) -> di
 def structure_row(graph: nx.DiGraph, protect: Sequence[str], n_sources: int | None = None,
                   seed: int = 42) -> dict:
     """One row of the randomized-structure ensemble (D3): the numeric `stats` of `graph`
-    plus step-by-step reachability from the exchanges (reach_pct, stuck_mets). No FBA."""
+    plus step-by-step reachability from the exchanges (reach_pct, stuck_mets). No FBA.
+
+    Parameters
+    ----------
+    graph : networkx.DiGraph
+        Rewired network.
+    protect : sequence of str
+        Protected reactions for the reachability expansion.
+    n_sources : int, optional
+        Sampled path sources, passed to `path_lengths`. Defaults to all nodes.
+    seed : int, default 42
+        Seed of the source sample.
+
+    Returns
+    -------
+    dict
+        Statistic name -> number.
+    """
     row = {k: v for k, v in stats(graph, n_sources, seed).items() if not isinstance(v, str)}
     reach = step_by_step_reachability(graph, protect=protect)
     row.update(reach_pct=reach["reach_pct"], stuck_mets=reach["stuck_mets_count"])
@@ -125,6 +187,13 @@ def structure_row(graph: nx.DiGraph, protect: Sequence[str], n_sources: int | No
 
 
 def main(argv: list[str] | None = None) -> None:
+    """Command line: compute `stats` for one model and write network_stats_<model>.json.
+
+    Parameters
+    ----------
+    argv : list of str, optional
+        Arguments (default: sys.argv[1:]); see ``python -m percfba.network_stats --help``.
+    """
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("model", choices=["textbook", "iML1515"])
     parser.add_argument("--sbml", help="model SBML file (default: cobra bundle / BiGG download)")

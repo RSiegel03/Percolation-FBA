@@ -59,7 +59,24 @@ def _stamps(path: Path) -> dict[str, str]:
 
 
 def describe(name: str) -> DataFile:
-    """Size and provenance of the data file `name`; raises FileNotFoundError if it is missing."""
+    """Size and provenance of one data file.
+
+    Parameters
+    ----------
+    name : str
+        File name in the data folder.
+
+    Returns
+    -------
+    DataFile
+        Size (KB) and the stored command, git hash and creation time; for files made before
+        the stamps existed, the command comes from `FALLBACK_COMMAND`.
+
+    Raises
+    ------
+    FileNotFoundError
+        If the file is missing.
+    """
     path = paths.data(name)
     stamps = _stamps(path)
     return DataFile(name=name, size_kb=round(path.stat().st_size / 1024, 1),
@@ -74,7 +91,18 @@ def inventory() -> list[DataFile]:
 
 
 def commands(names: list[str]) -> str:
-    """The commands that made the data files `names`, one line each, for a notebook header."""
+    """The commands that made some data files, one line each, for a notebook header.
+
+    Parameters
+    ----------
+    names : list of str
+        File names in the data folder.
+
+    Returns
+    -------
+    str
+        Lines "<name>  <command>", names padded to one width.
+    """
     rows = [describe(name) for name in names]
     width = max(len(row.name) for row in rows)
     return "\n".join(f"{row.name:<{width}}  {row.command}" for row in rows)
