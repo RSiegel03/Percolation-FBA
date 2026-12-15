@@ -52,6 +52,7 @@ nav:
   - Project history:
       - Notes from the old notebooks: notebook_notes.md
       - Reconcile plan: reconcile_plan.md
+      - Reconcile log (S1–S5): reconcile_log.md
 
 markdown_extensions:
   - admonition
