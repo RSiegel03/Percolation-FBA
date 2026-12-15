@@ -37,13 +37,38 @@ HIST_BINS = {"textbook": 31, "iML1515": 21}
 class ComplexityResult:
     """The complexity sweep of one model, evaluated on a fine plotting grid.
 
-    complexity_threshold : phi*_i = n*_i / N, one per replicate.
-    complexity_grid : 501 points over xlim; p_grow is exact there (computed from the thresholds).
-    p_grow_ci : (low, high) 95% Wilson band of p_grow.
-    producible_fraction : mean-field S interpolated onto complexity_grid.
-    critical_complexity : mean-field phi_c (steepest S on the cached grid), None if no jump.
-    null_mean, null_sd : mean and SD of Beta(E, 1), the null distribution of phi*.
-    ks_p : Kolmogorov-Smirnov p-value of the phi*_i against Beta(E, 1).
+    Attributes
+    ----------
+    model_id : str
+        "textbook" or "iML1515".
+    n_internal : int
+        N, internal reactions.
+    n_essential : int
+        E, essential internal reactions (complete medium).
+    n_precursors : int
+        k, non-currency biomass precursors.
+    n_reps : int
+        Replicates of the sweep.
+    complexity_threshold : numpy.ndarray
+        phi*_i = n*_i / N, shape (n_reps,).
+    xlim : tuple[float, float]
+        Plotted phi range.
+    complexity_grid : numpy.ndarray
+        501 points over xlim; p_grow is exact there (computed from the thresholds).
+    p_grow : numpy.ndarray
+        FBA P_grow on complexity_grid.
+    p_grow_ci : tuple[numpy.ndarray, numpy.ndarray]
+        (low, high) 95 % Wilson band of p_grow.
+    producible_fraction : numpy.ndarray
+        Mean-field S interpolated onto complexity_grid.
+    critical_complexity : float or None
+        Mean-field phi_c (steepest S on the cached grid), None if no jump.
+    null_mean : float
+        Mean of Beta(E, 1), the null distribution of phi*.
+    null_sd : float
+        SD of Beta(E, 1).
+    ks_p : float
+        Kolmogorov-Smirnov p-value of the phi*_i against Beta(E, 1).
     """
     model_id: str
     n_internal: int
@@ -154,7 +179,9 @@ def susceptibility(result: ComplexityResult) -> tuple[np.ndarray, np.ndarray]:
 
     Returns
     -------
-    chi_fba, chi_null : numpy.ndarray
+    chi_fba : numpy.ndarray
+        Susceptibilities on the panel grid, each shape (n_grid,).
+    chi_null : numpy.ndarray
         Susceptibilities on the panel grid, each shape (n_grid,).
     """
     null = result.p_grow_null
@@ -171,7 +198,9 @@ def susceptibility_peaks(result: ComplexityResult) -> tuple[float, float]:
 
     Returns
     -------
-    phi_fba, phi_null : float
+    phi_fba : float
+        Grid points of the two maxima.
+    phi_null : float
         Grid points of the two maxima.
     """
     chi_fba, chi_null = susceptibility(result)

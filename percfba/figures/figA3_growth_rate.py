@@ -53,11 +53,26 @@ MU_NORM = Normalize(0, 1)
 class GrowthRateSweep:
     """mu-bar along one sweep of one model.
 
-    grid : complexity grid (complexity and joint sweeps) or richness grid (richness sweep).
-    richness_grid : the joint sweep's second axis; None for the line sweeps.
-    mean_growth_rate, growth_rate_sem, n_viable : on grid (line sweeps) or on
-        (richness_grid, grid) (joint sweep).
-    critical_points : per-replicate FBA thresholds phi*_i or f*_i; None for the joint sweep.
+    Attributes
+    ----------
+    sweep : str
+        "complexity", "richness" or "joint".
+    model_id : str
+        "textbook" or "iML1515".
+    grid : numpy.ndarray
+        Complexity grid (complexity and joint sweeps) or richness grid (richness sweep).
+    richness_grid : numpy.ndarray or None
+        The joint sweep's second axis; None for the line sweeps.
+    mean_growth_rate : numpy.ndarray
+        mu-bar over viable replicates, on grid (line sweeps) or (richness_grid, grid) (joint).
+    growth_rate_sem : numpy.ndarray
+        Standard error of mu-bar, same shape.
+    n_viable : numpy.ndarray
+        Viable replicates, same shape.
+    n_reps : int
+        Replicates of the sweep.
+    critical_points : numpy.ndarray or None
+        Per-replicate FBA thresholds phi*_i or f*_i; None for the joint sweep.
     """
     sweep: str
     model_id: str

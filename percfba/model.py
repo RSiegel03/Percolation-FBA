@@ -143,9 +143,19 @@ def load(model_id: str, timeout: float = 120, retries: int = 3,
 
     Parameters
     ----------
-    model_id : "textbook" (cobra's bundled E. coli core) or a BiGG id such as "iML1515".
-    timeout, retries : for the BiGG download (seconds, attempts).
-    log : where download errors are reported.
+    model_id : str
+        "textbook" (cobra's bundled E. coli core) or a BiGG id such as "iML1515".
+    timeout : float, default 120
+        Seconds per BiGG download attempt.
+    retries : int, default 3
+        BiGG download attempts.
+    log : callable, default print
+        Where download errors are reported.
+
+    Returns
+    -------
+    ModelSetup
+        The model on the complete medium, with its reaction classes.
     """
     import cobra
 

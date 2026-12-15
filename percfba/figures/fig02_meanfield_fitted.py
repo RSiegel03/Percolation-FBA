@@ -45,10 +45,30 @@ EMPIRICAL_PMF_STYLE = dict(color="k", lw=0.7)  # thin black = empirical producer
 class FittedCurves:
     """Mean-field results for one model with its fitted pmfs.
 
-    supply_styles : [(f, line style)] for f = 0.05, 0.10, f_supplied (rounded to 3 places).
-    curves : {f: (S with the model's substrate pmf, S with the synthetic one)} on COMPLEXITY_GRID.
-    producible_map : S over (MAP_SUPPLY_GRID, MAP_COMPLEXITY_GRID), model pmfs.
-    empirical : S(phi) and phi_c at f_supplied with the empirical producer pmf (M3).
+    Attributes
+    ----------
+    model_id : str
+        "textbook" or "iML1515".
+    n_precursors : int
+        k, non-currency biomass precursors.
+    zipf_alpha : float
+        Fitted Zipf exponent of producers per metabolite.
+    zipf_alpha_se : float
+        Its standard error.
+    zipf_n : int
+        Zipf cutoff (max producers).
+    zipf_p0 : float
+        P(K = 0), share of metabolites with no internal producer.
+    f_supplied : float
+        Supplied fraction of non-currency metabolites at richness 1.
+    supply_styles : list[tuple[float, str]]
+        (f, line style) for f = 0.05, 0.10 and f_supplied (rounded to 3 places).
+    curves : dict[float, tuple[numpy.ndarray, numpy.ndarray]]
+        f -> (S with the model's substrate pmf, S with the synthetic one) on COMPLEXITY_GRID.
+    producible_map : numpy.ndarray
+        S over (MAP_SUPPLY_GRID, MAP_COMPLEXITY_GRID) with the model's pmfs.
+    empirical : Curve
+        S(phi) and phi_c at f_supplied with the empirical producer pmf (M3).
     """
     model_id: str
     n_precursors: int

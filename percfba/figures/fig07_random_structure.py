@@ -49,8 +49,55 @@ MADE_COLOR, MISSING_COLOR, BLOCKED_COLOR = style.C["grow"], style.C["fail_path"]
 class NetworkLayout:
     """One drawn network (real or randomized): layout, node classes and summary counts.
 
-    Node masks are boolean arrays over the shared node list; edges are (node, node) index
-    pairs into it. pct_* are percent of nodes; reach_pct is percent reachable.
+    Node masks are boolean arrays over the shared node list (shape (n_nodes,)); edges are
+    (node, node) index pairs into it.
+
+    Attributes
+    ----------
+    position : numpy.ndarray
+        Node coordinates, shape (n_nodes, 2).
+    edges : numpy.ndarray
+        Undirected edges as node-index pairs, shape (n_edges, 2).
+    zone_scc : numpy.ndarray
+        Mask: largest strongly connected component.
+    zone_source : numpy.ndarray
+        Mask: nodes that reach the SCC.
+    zone_sink : numpy.ndarray
+        Mask: nodes the SCC reaches.
+    zone_isolated : numpy.ndarray
+        Mask: the rest.
+    pct_scc : float
+        Percent of nodes in the SCC.
+    pct_source : float
+        Percent of nodes in the source zone.
+    pct_sink : float
+        Percent of nodes in the sink zone.
+    pct_isolated : float
+        Percent of isolated nodes.
+    reach_inputs : numpy.ndarray
+        Mask: starting metabolites and exchange reactions of the expansion.
+    reach_reachable : numpy.ndarray
+        Mask: nodes reached later by network expansion.
+    reach_stuck : numpy.ndarray
+        Mask: nodes never reached.
+    reach_pct : float
+        Percent of metabolites reached.
+    n_stuck_metabolites : int
+        Metabolites never reached.
+    objective : numpy.ndarray
+        Mask: the biomass reaction.
+    precursor_needed : numpy.ndarray
+        Mask: biomass precursors.
+    precursor_made : numpy.ndarray
+        Mask: precursors that can be made (FBA, one at a time).
+    precursor_missing : numpy.ndarray
+        Mask: precursors that cannot be made.
+    growth_reaction_active : numpy.ndarray
+        Mask: internal reactions carrying flux at optimal growth.
+    blocked_producer : numpy.ndarray
+        Mask: producers of a missing precursor.
+    growth : float
+        FBA growth on all uptakes (1/h), 0 below the threshold.
     """
     position: np.ndarray            # (n_nodes, 2) layout coordinates
     edges: np.ndarray               # (n_edges, 2) node indices

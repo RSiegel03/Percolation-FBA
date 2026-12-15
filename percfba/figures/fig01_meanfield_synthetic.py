@@ -47,8 +47,12 @@ ALPHA_COLOR = dict(zip(ZIPF_ALPHAS, plt.cm.plasma(np.linspace(0.0, 0.78, len(ZIP
 class SyntheticCurves:
     """Mean-field results for every (alpha, f) pair and the (phi, f) map.
 
-    curves : {(alpha, f): Curve}, S on COMPLEXITY_GRID and its steepest point phi_c.
-    producible_map : S, shape (len(MAP_SUPPLY_GRID), len(MAP_COMPLEXITY_GRID)), alpha = MAP_ALPHA.
+    Attributes
+    ----------
+    curves : dict[tuple[float, float], Curve]
+        (alpha, f) -> Curve: S on COMPLEXITY_GRID and its steepest point phi_c.
+    producible_map : numpy.ndarray
+        S for alpha = MAP_ALPHA, shape (len(MAP_SUPPLY_GRID), len(MAP_COMPLEXITY_GRID)).
     """
     curves: dict[tuple[float, float], Curve]
     producible_map: np.ndarray

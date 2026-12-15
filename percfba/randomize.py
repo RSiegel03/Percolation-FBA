@@ -10,7 +10,7 @@ What it does:
 
 It reads and writes no files; `python -m percfba.run random-ensemble` / `random-structure`
 call it and save the results. The algorithms are those of
-MOCS1_Project_Random_Network_Comparisons.ipynb, and the random-number calls are kept in the
+MOCS1_Project_Random_Network_Comparisons.ipynb (archive branch), and the random-number calls are kept in the
 same order, so a seed gives the same network as in the notebook.
 
 cobra is imported inside the functions that need it, so the graph-only code runs without it.
@@ -65,9 +65,19 @@ def randomize_graph(graph: nx.DiGraph, n_swaps: int | None = None, protect: Sequ
 
     Parameters
     ----------
-    n_swaps : accepted swaps to make; default 10 x the number of movable edges.
-    protect : reaction ids never rewired.
-    seed : seed of the random.Random that picks the swaps.
+    graph : networkx.DiGraph
+        Bipartite graph (`percfba.model.model_to_graph` format); not changed.
+    n_swaps : int, optional
+        Accepted swaps to make. Defaults to 10 x the number of movable edges.
+    protect : sequence of str, default ()
+        Reaction ids never rewired.
+    seed : int, optional
+        Seed of the random.Random that picks the swaps.
+
+    Returns
+    -------
+    networkx.DiGraph
+        The rewired copy.
     """
     rng = random.Random(seed)
     rewired = graph.copy()

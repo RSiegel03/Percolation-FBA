@@ -4,7 +4,7 @@ Reactions are removed in an order biased toward high centrality (degree, excess 
 betweenness or closeness on the bipartite graph), and the FBA threshold n* is found for
 each order. It reads and writes no files; `python -m percfba.run targeted` saves the result
 to data/targeted_<model>.npz. The algorithm and its random-number calls follow notebook
-cell C1 (MOCS1_Project_Percolation_Sims_iML.ipynb), so seed 42 with 20 replicates gives the
+cell C1 (MOCS1_Project_Percolation_Sims_iML.ipynb, archive branch), so seed 42 with 20 replicates gives the
 notebook's numbers.
 """
 from __future__ import annotations
@@ -107,16 +107,27 @@ def targeted_sweep(setup, n_reps: int = 20, seed: int = 42, alpha: float = 2.5,
 
     Parameters
     ----------
-    setup : percfba.model.ModelSetup on the complete medium.
-    n_reps : removal orders per metric.
-    seed : seed of the one numpy Generator shared by all metrics; orders are drawn metric by
+    setup : percfba.model.ModelSetup
+        Model on the complete medium.
+    n_reps : int, default 20
+        Removal orders per metric.
+    seed : int, default 42
+        Seed of the one numpy Generator shared by all metrics; orders are drawn metric by
         metric, replicate by replicate, as in notebook C1.
-    alpha, pareto_shape : see heavy_tail_removal_order.
+    alpha : float, default 2.5
+        Centrality bias exponent (see `heavy_tail_removal_order`).
+    pareto_shape : float, default 2.0
+        Shape of the Pareto noise (see `heavy_tail_removal_order`).
+    log : callable, optional
+        Progress printer.
 
     Returns
     -------
-    (metrics, threshold_index) with threshold_index of shape (len(metrics), n_reps): the
-    number of kept reactions at which the model first grows. phi* = threshold_index / N.
+    metrics : list of str
+        Centrality metric names.
+    threshold_index : numpy.ndarray
+        Kept reactions at which the model first grows, shape (len(metrics), n_reps);
+        phi* = threshold_index / N.
     """
     from .model import grows_without, model_to_graph
     from .progress import Progress

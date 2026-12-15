@@ -31,8 +31,20 @@ RULES = {"Degree": ("degree", "degree"), "Excess Degree": ("excess", "excess deg
 class RemovalRule:
     """Growth under one reaction-removal order (uniform random or a centrality rule).
 
-    complexity_threshold : phi*_i = n*_i / N, one per replicate.
-    p_grow, p_grow_ci : P_grow and its 95% Wilson band on TargetedResult.complexity_grid.
+    Attributes
+    ----------
+    key : str
+        Metric key in the data file, e.g. "Degree", or "uniform".
+    label : str
+        Legend label.
+    color : str
+        Matplotlib colour.
+    complexity_threshold : numpy.ndarray
+        phi*_i = n*_i / N, shape (n_reps,).
+    p_grow : numpy.ndarray
+        P_grow on TargetedResult.complexity_grid.
+    p_grow_ci : tuple[numpy.ndarray, numpy.ndarray]
+        (low, high) 95 % Wilson band of p_grow.
     """
     key: str
     label: str
@@ -44,7 +56,19 @@ class RemovalRule:
 
 @dataclass
 class TargetedResult:
-    """All removal rules, uniform first, on one fine complexity grid."""
+    """All removal rules, uniform first, on one fine complexity grid.
+
+    Attributes
+    ----------
+    n_internal : int
+        N, internal reactions.
+    complexity_grid : numpy.ndarray
+        phi values on which every rule's p_grow is given.
+    rules : list[RemovalRule]
+        Uniform removal first, then one rule per centrality metric.
+    seed : int
+        Seed of the targeted sweep.
+    """
     n_internal: int
     complexity_grid: np.ndarray
     rules: list[RemovalRule]

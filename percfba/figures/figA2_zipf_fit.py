@@ -39,11 +39,34 @@ DATA_STYLE = dict(color="black", marker="o", ls="none", ms=2.5, mew=0)
 class ZipfFit:
     """Zipf fit of one model's producer pmf and the mean-field S(phi) it gives.
 
-    producer_pmf, fitted_pmf : empirical and fitted P(K), indexed by K.
-    sensitivity : rows (n, alpha, se, dropped) of the fit for other cutoffs n.
-    ks_distance : max |CDF difference| between the empirical and fitted pmfs.
-    S_empirical, S_fit, S_no_spike : S on COMPLEXITY_GRID at f = f_supplied with the
-        empirical pmf, the fit, and the fit with p0 = 0.
+    Attributes
+    ----------
+    model_id : str
+        "textbook" or "iML1515".
+    zipf_alpha : float
+        Fitted exponent.
+    zipf_alpha_se : float
+        Its standard error.
+    zipf_n : int
+        Cutoff.
+    zipf_p0 : float
+        P(K = 0).
+    f_supplied : float
+        Supplied fraction used for the S curves.
+    producer_pmf : numpy.ndarray
+        Empirical P(K), indexed by K.
+    fitted_pmf : numpy.ndarray
+        Fitted zero-inflated Zipf P(K), indexed by K.
+    sensitivity : numpy.ndarray
+        Rows (n, alpha, se, dropped) of the fit for other cutoffs n.
+    ks_distance : float
+        max |CDF difference| between the empirical and fitted pmfs.
+    S_empirical : numpy.ndarray
+        S on COMPLEXITY_GRID at f = f_supplied with the empirical pmf.
+    S_fit : numpy.ndarray
+        The same with the fitted pmf.
+    S_no_spike : numpy.ndarray
+        The same with the fit and p0 = 0.
     """
     model_id: str
     zipf_alpha: float

@@ -36,8 +36,16 @@ MISSING_STYLE = {   # neutral greys: red/orange/green mean outcome categories in
 class EnsembleOutcomes:
     """Per-seed outcomes of one model's randomized networks.
 
-    outcome : category index per seed (0 grows, 1 fails only at Sv = 0, 2 missing path).
-    missing_sv0, missing_paths : precursors not producible per seed, strict / drains open.
+    Attributes
+    ----------
+    outcome : numpy.ndarray
+        Category per seed: 0 grows, 1 fails only at Sv = 0, 2 missing path. Shape (n_seeds,).
+    n_precursors : int
+        Biomass precursors checked.
+    missing_sv0 : numpy.ndarray
+        Precursors not producible per seed under strict Sv = 0.
+    missing_paths : numpy.ndarray
+        Precursors not producible per seed with drains open (paths only).
     """
     outcome: np.ndarray
     n_precursors: int
@@ -68,7 +76,9 @@ class EnsembleOutcomes:
 
         Returns
         -------
-        strict, paths : float or None
+        strict : float or None
+            Percentages (0-100), None where no seed fails that way.
+        paths : float or None
             Percentages (0-100), None where no seed fails that way.
         """
         # failing seeds of each kind, and whether each misses 1 or 2 precursors

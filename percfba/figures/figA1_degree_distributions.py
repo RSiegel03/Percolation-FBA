@@ -43,10 +43,25 @@ FIT_KEYS = ("alpha", "alpha_se", "xmin", "k_max", "n_tail", "R_PL_vs_LN", "p_PL_
 class DegreeSet:
     """One degree distribution and its power-law tail fit.
 
-    tail_fit : the fit table row, keyed by the data's fit_cols (n, xmin, n_tail, k_max,
-        alpha, alpha_se, R_PL_vs_LN, p_PL_vs_LN, R_PL_vs_exp, p_PL_vs_exp).
-    ccdf_k, ccdf : empirical P(K >= k) at each distinct degree.
-    fit_k, fit_ccdf : the fitted CCDF for k_min <= k <= max degree, scaled by the tail fraction.
+    Attributes
+    ----------
+    name : str
+        Distribution name, e.g. producers per metabolite.
+    degrees : numpy.ndarray
+        One degree per node.
+    tail_fit : dict[str, float]
+        The fit table row, keyed by the data's fit_cols (n, xmin, n_tail, k_max, alpha,
+        alpha_se, R_PL_vs_LN, p_PL_vs_LN, R_PL_vs_exp, p_PL_vs_exp).
+    k_min : int
+        Start of the fitted tail.
+    ccdf_k : numpy.ndarray
+        Distinct degrees.
+    ccdf : numpy.ndarray
+        Empirical P(K >= k) at ccdf_k.
+    fit_k : numpy.ndarray
+        Degrees k_min .. max degree.
+    fit_ccdf : numpy.ndarray
+        Fitted CCDF at fit_k, scaled by the tail fraction.
     """
     name: str
     degrees: np.ndarray

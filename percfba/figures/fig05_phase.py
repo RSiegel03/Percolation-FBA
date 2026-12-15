@@ -34,7 +34,20 @@ COLUMNS = [("p_grow", "FBA"), ("p_grow_meanfield", r"mean-field $S^k$")]
 class PhaseGrid:
     """One joint sweep: growth on a (richness, complexity) grid.
 
-    p_grow, p_grow_meanfield : shape (len(richness_grid), len(complexity_grid)).
+    Attributes
+    ----------
+    key : str
+        Row key, e.g. "core" or "iml_zoom".
+    model_id : str
+        "textbook" or "iML1515".
+    richness_grid : numpy.ndarray
+        f values, shape (n_f,).
+    complexity_grid : numpy.ndarray
+        phi values, shape (n_phi,).
+    p_grow : numpy.ndarray
+        FBA P_grow, shape (n_f, n_phi).
+    p_grow_meanfield : numpy.ndarray
+        Mean-field S^k, shape (n_f, n_phi).
     """
     key: str
     model_id: str
@@ -48,7 +61,9 @@ class PhaseGrid:
 
         Returns
         -------
-        f_min, phi_min : float
+        f_min : float
+            Smallest grid f and phi with P_grow > 0.
+        phi_min : float
             Smallest grid f and phi with P_grow > 0.
         """
         grows = self.p_grow > 0

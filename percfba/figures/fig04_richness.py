@@ -28,11 +28,30 @@ MODELS = ["textbook", "iML1515"]
 class RichnessResult:
     """The richness sweep of one model, evaluated on a fine plotting grid.
 
-    richness_threshold : f*_i = n*_i / M, one per replicate.
-    richness_grid : 1001 points over [0, 1]; p_grow is exact there (computed from the thresholds).
-    p_grow_ci : (low, high) 95% Wilson band of p_grow.
-    producible_fraction : mean-field S interpolated onto richness_grid.
-    critical_richness : mean-field f_c (steepest S on the cached grid), None if no jump.
+    Attributes
+    ----------
+    model_id : str
+        "textbook" or "iML1515".
+    n_exchanges : int
+        M, exchange reactions.
+    n_essential_exchanges : int
+        E_m, essential exchanges.
+    n_precursors : int
+        k, non-currency biomass precursors.
+    n_reps : int
+        Replicates of the sweep.
+    richness_threshold : numpy.ndarray
+        f*_i = n*_i / M, shape (n_reps,).
+    richness_grid : numpy.ndarray
+        1001 points over [0, 1]; p_grow is exact there (computed from the thresholds).
+    p_grow : numpy.ndarray
+        FBA P_grow on richness_grid.
+    p_grow_ci : tuple[numpy.ndarray, numpy.ndarray]
+        (low, high) 95 % Wilson band of p_grow.
+    producible_fraction : numpy.ndarray
+        Mean-field S interpolated onto richness_grid.
+    critical_richness : float or None
+        Mean-field f_c (steepest S on the cached grid), None if no jump.
     """
     model_id: str
     n_exchanges: int

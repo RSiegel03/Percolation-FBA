@@ -138,9 +138,13 @@ def trajectory(complexity: float, supplied: float, G_R: Pgf, G_M: Pgf,
 
     Parameters
     ----------
-    complexity, supplied : float
+    complexity : float
         phi and f, each in [0, 1], as in `solve`.
-    G_R, G_M : callable
+    supplied : float
+        phi and f, each in [0, 1], as in `solve`.
+    G_R : callable
+        Generating functions of substrates per reaction and producers per metabolite.
+    G_M : callable
         Generating functions of substrates per reaction and producers per metabolite.
     tol : float, default 1e-12
         Stop when x changes by less than this between iterations.
@@ -283,7 +287,9 @@ def supply_curve(supplied_grid: Sequence[float], complexity: float,
         Increasing supplied fractions in [0, 1], shape (n,).
     complexity : float
         phi, in [0, 1].
-    substrate_pmf, producer_pmf : sequence of float
+    substrate_pmf : sequence of float
+        Degree pmfs as in `complexity_curve`.
+    producer_pmf : sequence of float
         Degree pmfs as in `complexity_curve`.
 
     Returns
@@ -311,7 +317,9 @@ def p_grow_meanfield_grid(complexity_grid: Sequence[float], richness_grid: Seque
         f values, shape (n_f,).
     f_supplied : float
         Supplied fraction of non-currency metabolites at f = 1 (`DegreeStats.f_supplied`).
-    substrate_pmf, producer_pmf : sequence of float
+    substrate_pmf : sequence of float
+        Degree pmfs as in `complexity_curve`.
+    producer_pmf : sequence of float
         Degree pmfs as in `complexity_curve`.
     n_precursors : int
         k, number of non-currency biomass precursors (`K_PRECURSORS`).
@@ -404,7 +412,9 @@ def degree_stats(G, model, internal: Sequence[str], exchanges: Sequence[str],
         Bipartite graph from `percfba.model.model_to_graph(model)`.
     model : cobra.Model
         The COBRA model the graph was built from.
-    internal, exchanges : sequence of str
+    internal : sequence of str
+        Internal and exchange reaction ids from `percfba.model.load`.
+    exchanges : sequence of str
         Internal and exchange reaction ids from `percfba.model.load`.
     objective_ids : iterable of str
         Ids of the objective reactions; the first one is the biomass reaction.

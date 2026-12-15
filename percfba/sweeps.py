@@ -73,7 +73,9 @@ def wilson(p: np.ndarray, n: int, z: float = 1.96) -> tuple[np.ndarray, np.ndarr
 
     Returns
     -------
-    lower, upper : numpy.ndarray
+    lower : numpy.ndarray
+        Interval bounds, same shape as p.
+    upper : numpy.ndarray
         Interval bounds, same shape as p.
     """
     p = np.asarray(p, float)
@@ -133,7 +135,7 @@ def mu_sweep(model, internal: Sequence[str], orders: np.ndarray,
              log: Log = None) -> MuSweep:
     """Growth rate along complexity, on the complexity sweep's orders (notebook B5).
 
-    For replicate i, the reactions internal[orders[i][n:]] are knocked out with
+    For replicate i, the reactions `internal[orders[i][n:]]` are knocked out with
     n = int(phi * n_internal), and mu[i, j] = growth / full_growth_rate. FBA runs only where
     the replicate grows (n >= threshold_index[i]), so no bisection is needed.
 
@@ -190,7 +192,9 @@ def mu_stats(mu: np.ndarray, axis: int = 0) -> tuple[np.ndarray, np.ndarray, np.
 
     Returns
     -------
-    mean, sd : numpy.ndarray
+    mean : numpy.ndarray
+        Mean and SD over growing replicates.
+    sd : numpy.ndarray
         Mean and SD over growing replicates.
     n_viable : numpy.ndarray
         Number of growing replicates.
@@ -326,11 +330,15 @@ def mu_joint_sweep(model, internal: Sequence[str], exchanges: Sequence[str],
     ----------
     model : cobra.Model
         Model on the complete medium.
-    internal, exchanges : sequence of str
+    internal : sequence of str
+        Internal (N) and exchange (M) reaction ids.
+    exchanges : sequence of str
         Internal (N) and exchange (M) reaction ids.
     orders : sequence of tuple
         Per-replicate (reaction order, nutrient order) from `joint_orders`.
-    richness_grid, complexity_grid : sequence of float
+    richness_grid : sequence of float
+        f and phi values, shapes (n_f,) and (n_phi,).
+    complexity_grid : sequence of float
         f and phi values, shapes (n_f,) and (n_phi,).
     full_growth_rate : float
         Growth on the complete medium (1/h).
@@ -406,7 +414,11 @@ class Essentiality:
         Essential internal reactions on the reference minimal medium.
     n_essential_exchanges : int
         E_m: essential exchanges on the complete medium.
-    ids_complete, ids_minimal, ids_exchanges : list of str
+    ids_complete : list of str
+        The sorted reaction ids behind each count.
+    ids_minimal : list of str
+        The sorted reaction ids behind each count.
+    ids_exchanges : list of str
         The sorted reaction ids behind each count.
     """
     n_essential_complete: int        # E: internal reactions, complete medium
@@ -554,7 +566,9 @@ def joint_sweep(setup, richness_grid: Sequence[float], complexity_grid: Sequence
     ----------
     setup : percfba.model.ModelSetup
         Model on the complete medium.
-    richness_grid, complexity_grid : sequence of float
+    richness_grid : sequence of float
+        f and phi values in [0, 1], shapes (n_f,) and (n_phi,).
+    complexity_grid : sequence of float
         f and phi values in [0, 1], shapes (n_f,) and (n_phi,).
     n_reps : int, default 20
         Replicates.

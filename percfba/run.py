@@ -237,7 +237,9 @@ class Settings:
         Replicates, or randomized networks.
     seed : int or None
         RNG seed, or first network seed.
-    complexity_grid, richness_grid : Grid or None
+    complexity_grid : Grid or None
+        phi and f grids.
+    richness_grid : Grid or None
         phi and f grids.
     along : str or None
         mu: "complexity", "richness" or "joint".
@@ -257,7 +259,9 @@ class Settings:
         random-structure: path sample seed.
     layout : bool
         random-structure --layout (the Fig. 7 file).
-    layout_seed, layout_iterations : int or None
+    layout_seed : int or None
+        --layout: spring-layout seed and iterations.
+    layout_iterations : int or None
         --layout: spring-layout seed and iterations.
     biomass : bool or None
         --layout: run the biomass-precursor check.

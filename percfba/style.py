@@ -139,7 +139,9 @@ def panel_labels(axes, start: str = "a", x: float = -0.16, y: float = 1.02, **kw
         Panels in label order.
     start : str, default "a"
         Letter of the first panel.
-    x, y : float
+    x : float
+        Label position in axes coordinates.
+    y : float
         Label position in axes coordinates.
     **kw
         Passed to `Axes.text`.

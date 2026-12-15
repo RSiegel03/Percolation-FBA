@@ -40,9 +40,22 @@ DRAW = {"textbook": (3.0, 4.0, 0.30, 0.35, 90), "iML1515": (0.8, 0.9, 0.04, 0.15
 class BaseNetwork:
     """The real network of one model, as laid out for drawing.
 
-    position : (N, 2) node coordinates. edges : (E, 2) node indices (from, to).
-    is_reaction, is_exchange, is_objective : (N,) bool node classes; exchanges are the
-    reaction nodes whose id starts with EX_, the objective is the biomass reaction.
+    Attributes
+    ----------
+    model_id : str
+        "textbook" or "iML1515".
+    names : numpy.ndarray
+        Node ids, shape (n_nodes,).
+    position : numpy.ndarray
+        Node coordinates, shape (n_nodes, 2).
+    edges : numpy.ndarray
+        Directed edges as (from, to) node indices, shape (n_edges, 2).
+    is_reaction : numpy.ndarray
+        True for reaction nodes, shape (n_nodes,).
+    is_exchange : numpy.ndarray
+        True for exchange reactions (id starts with EX_), shape (n_nodes,).
+    is_objective : numpy.ndarray
+        True for the biomass reaction, shape (n_nodes,).
     """
     model_id: str
     names: np.ndarray
