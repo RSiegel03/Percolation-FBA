@@ -100,6 +100,52 @@ def heavy_tail_removal_order(reaction_ids: Sequence[str], scores: dict[str, floa
     return [reaction_ids[i] for i in order]
 
 
+def essential_centrality(scores: np.ndarray, is_essential: np.ndarray,
+                         top_fraction: float = 0.1) -> dict[str, float]:
+    """Compare the centrality of the essential reactions with that of all other reactions (U9).
+
+    Answers the paper's §4.4 question: are the reactions whose single deletion is lethal
+    concentrated among the most central ones? Ties share their average rank.
+
+    Parameters
+    ----------
+    scores : numpy.ndarray
+        Centrality of each internal reaction under one metric, shape (n_internal,).
+    is_essential : numpy.ndarray of bool
+        True for the essential reactions (complete medium), same shape as `scores`.
+    top_fraction : float, default 0.1
+        Share of the most central reactions counted as "top".
+
+    Returns
+    -------
+    dict of str to float
+        n_essential; mean_percentile_essential and mean_percentile_rest (mean percentile rank,
+        0 = least and 1 = most central; 0.5 = no preference); median_score_essential and
+        median_score_rest; pct_essential_in_top (percent of essential reactions among the top
+        `top_fraction` of all reactions by percentile rank); pct_all_in_top (percent of all
+        reactions in that set, the no-preference value: below `top_fraction` * 100 when ties
+        straddle the cut); mwu_p
+        (two-sided Mann-Whitney U, essential vs rest).
+    """
+    from scipy.stats import mannwhitneyu, rankdata
+
+    scores, is_essential = np.asarray(scores, dtype=float), np.asarray(is_essential, dtype=bool)
+    if scores.shape != is_essential.shape or not is_essential.any() or is_essential.all():
+        raise ValueError("scores and is_essential must have the same shape, with both "
+                         "essential and non-essential reactions")
+    percentile = (rankdata(scores) - 1) / (len(scores) - 1)        # 0 = lowest, 1 = highest
+    top = percentile >= 1 - top_fraction
+    return {"n_essential": int(is_essential.sum()),
+            "mean_percentile_essential": float(percentile[is_essential].mean()),
+            "mean_percentile_rest": float(percentile[~is_essential].mean()),
+            "median_score_essential": float(np.median(scores[is_essential])),
+            "median_score_rest": float(np.median(scores[~is_essential])),
+            "pct_essential_in_top": float(100 * top[is_essential].mean()),
+            "pct_all_in_top": float(100 * top.mean()),
+            "mwu_p": float(mannwhitneyu(scores[is_essential], scores[~is_essential],
+                                        alternative="two-sided").pvalue)}
+
+
 def targeted_sweep(setup, n_reps: int = 20, seed: int = 42, alpha: float = 2.5,
                    pareto_shape: float = 2.0,
                    log: Callable[[str], None] | None = None) -> tuple[list[str], np.ndarray]:

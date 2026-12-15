@@ -67,3 +67,12 @@ names, type hints, functions < 40 lines. Public interface unchanged (inputs/make
 keys unchanged). Verified: values.json byte-identical, all 11 renders pixel-identical (300 dpi
 in-memory savefig, `np.array_equal`) and printed reports identical; tests 17 pass, 1 skip.
 
+
+**S7 done (2026-12-14), R10**: 170f0ea `docs/paper_edits.md` (old → new paper text for M1–M18, captions,
+Tables 1–2; M11/M12 listed for the teammate).
+
+**S8 (2026-12-14), U9**: essential-reaction centrality (Ryan added the step). The 111 essential iML1515
+reactions are not more central than the rest (mean percentile 0.53–0.55 vs 0.50; MWU p 0.07–0.35).
+values.json +32 keys (group `essential`); text in `paper_edits.md` §12a.
+
+**Docs site**: `mkdocs gh-deploy` done by Ryan (gh-pages deployed); no longer open.

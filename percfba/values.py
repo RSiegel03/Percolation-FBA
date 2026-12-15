@@ -3,8 +3,9 @@
 Reads only the data folder (data/, or $PERCFBA_DATA): the figure modules' summary(),
 the mean-field inputs, data/network_stats_<model>.json (percfba.network_stats),
 data/model_summary_<model>.json (`percfba.run essentiality`) and the randomized-structure
-ensembles data/random_structure_ensemble_<model>.npz (`percfba.run random-structure`).
-No FBA, no model loading.
+ensembles data/random_structure_ensemble_<model>.npz (`percfba.run random-structure`) and
+the reaction centralities data/essential_centrality_iML1515.npz
+(scripts/compute_essential_centrality.py). No FBA, no model loading.
 
     python -m percfba.values         # writes out/paper/values.{json,tex}, prints a count
 
@@ -105,17 +106,36 @@ def random_structure() -> Group:
     return values, sources
 
 
+ESSENTIAL_METRICS = {"Degree": "degree", "Excess Degree": "excess", "Betweenness": "betweenness",
+                     "Closeness": "closeness"}     # targeted.py metric -> key part
+
+
+def essential_centrality() -> Group:
+    """§4.4 (U9): centrality of the 111 essential iML1515 reactions against all other internal
+    reactions, per Fig. 8 metric (percfba.targeted.essential_centrality)."""
+    from percfba.targeted import essential_centrality as compare
+
+    path = paths.data("essential_centrality_iML1515.npz")
+    values = {}
+    with np.load(path) as data:
+        for metric, scores in zip(data["metrics"], data["scores"]):
+            for key, value in compare(scores, data["is_essential"]).items():
+                values[f"iml1515.{ESSENTIAL_METRICS[str(metric)]}.{key}"] = value
+    return values, [path]
+
+
 def collect() -> dict[str, dict]:
     """{key: {value, source, function}} for every reported number.
 
     Keys are "<group>.<model slug>.<name>", the group being "meanfield", "network", "model",
-    "randstruct" or the figure number (e.g. "fig03"); each figure module contributes its
+    "randstruct", "essential" or the figure number (e.g. "fig03"); each figure module contributes its
     summary()."""
     groups: list[tuple[str, str, Callable[[], Group]]] = [
         ("meanfield", "percfba.values.meanfield_inputs", meanfield_inputs),
         ("network", "percfba.values.network", network),
         ("model", "percfba.values.model_summary", model_summary),
-        ("randstruct", "percfba.values.random_structure", random_structure)]
+        ("randstruct", "percfba.values.random_structure", random_structure),
+        ("essential", "percfba.values.essential_centrality", essential_centrality)]
     for name in FIGURES:
         module = importlib.import_module(f"percfba.figures.{name}")
         groups.append((name.split("_")[0], f"{module.__name__}.summary",

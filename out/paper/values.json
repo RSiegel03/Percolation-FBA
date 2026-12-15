@@ -1263,6 +1263,230 @@
   ],
   "function": "percfba.values.random_structure"
  },
+ "essential.iml1515.degree.n_essential": {
+  "value": 111,
+  "source": [
+   "data/essential_centrality_iML1515.npz"
+  ],
+  "function": "percfba.values.essential_centrality"
+ },
+ "essential.iml1515.degree.mean_percentile_essential": {
+  "value": 0.5281004327820018,
+  "source": [
+   "data/essential_centrality_iML1515.npz"
+  ],
+  "function": "percfba.values.essential_centrality"
+ },
+ "essential.iml1515.degree.mean_percentile_rest": {
+  "value": 0.49862045641804426,
+  "source": [
+   "data/essential_centrality_iML1515.npz"
+  ],
+  "function": "percfba.values.essential_centrality"
+ },
+ "essential.iml1515.degree.median_score_essential": {
+  "value": 4.0,
+  "source": [
+   "data/essential_centrality_iML1515.npz"
+  ],
+  "function": "percfba.values.essential_centrality"
+ },
+ "essential.iml1515.degree.median_score_rest": {
+  "value": 4.0,
+  "source": [
+   "data/essential_centrality_iML1515.npz"
+  ],
+  "function": "percfba.values.essential_centrality"
+ },
+ "essential.iml1515.degree.pct_essential_in_top": {
+  "value": 8.108108108108109,
+  "source": [
+   "data/essential_centrality_iML1515.npz"
+  ],
+  "function": "percfba.values.essential_centrality"
+ },
+ "essential.iml1515.degree.pct_all_in_top": {
+  "value": 9.021922428330523,
+  "source": [
+   "data/essential_centrality_iML1515.npz"
+  ],
+  "function": "percfba.values.essential_centrality"
+ },
+ "essential.iml1515.degree.mwu_p": {
+  "value": 0.27969995962112204,
+  "source": [
+   "data/essential_centrality_iML1515.npz"
+  ],
+  "function": "percfba.values.essential_centrality"
+ },
+ "essential.iml1515.excess.n_essential": {
+  "value": 111,
+  "source": [
+   "data/essential_centrality_iML1515.npz"
+  ],
+  "function": "percfba.values.essential_centrality"
+ },
+ "essential.iml1515.excess.mean_percentile_essential": {
+  "value": 0.5281004327820018,
+  "source": [
+   "data/essential_centrality_iML1515.npz"
+  ],
+  "function": "percfba.values.essential_centrality"
+ },
+ "essential.iml1515.excess.mean_percentile_rest": {
+  "value": 0.49862045641804426,
+  "source": [
+   "data/essential_centrality_iML1515.npz"
+  ],
+  "function": "percfba.values.essential_centrality"
+ },
+ "essential.iml1515.excess.median_score_essential": {
+  "value": 3.0,
+  "source": [
+   "data/essential_centrality_iML1515.npz"
+  ],
+  "function": "percfba.values.essential_centrality"
+ },
+ "essential.iml1515.excess.median_score_rest": {
+  "value": 3.0,
+  "source": [
+   "data/essential_centrality_iML1515.npz"
+  ],
+  "function": "percfba.values.essential_centrality"
+ },
+ "essential.iml1515.excess.pct_essential_in_top": {
+  "value": 8.108108108108109,
+  "source": [
+   "data/essential_centrality_iML1515.npz"
+  ],
+  "function": "percfba.values.essential_centrality"
+ },
+ "essential.iml1515.excess.pct_all_in_top": {
+  "value": 9.021922428330523,
+  "source": [
+   "data/essential_centrality_iML1515.npz"
+  ],
+  "function": "percfba.values.essential_centrality"
+ },
+ "essential.iml1515.excess.mwu_p": {
+  "value": 0.27969995962112204,
+  "source": [
+   "data/essential_centrality_iML1515.npz"
+  ],
+  "function": "percfba.values.essential_centrality"
+ },
+ "essential.iml1515.betweenness.n_essential": {
+  "value": 111,
+  "source": [
+   "data/essential_centrality_iML1515.npz"
+  ],
+  "function": "percfba.values.essential_centrality"
+ },
+ "essential.iml1515.betweenness.mean_percentile_essential": {
+  "value": 0.5493785645620316,
+  "source": [
+   "data/essential_centrality_iML1515.npz"
+  ],
+  "function": "percfba.values.essential_centrality"
+ },
+ "essential.iml1515.betweenness.mean_percentile_rest": {
+  "value": 0.497575842252815,
+  "source": [
+   "data/essential_centrality_iML1515.npz"
+  ],
+  "function": "percfba.values.essential_centrality"
+ },
+ "essential.iml1515.betweenness.median_score_essential": {
+  "value": 0.0004805767413031086,
+  "source": [
+   "data/essential_centrality_iML1515.npz"
+  ],
+  "function": "percfba.values.essential_centrality"
+ },
+ "essential.iml1515.betweenness.median_score_rest": {
+  "value": 0.00043511896694552806,
+  "source": [
+   "data/essential_centrality_iML1515.npz"
+  ],
+  "function": "percfba.values.essential_centrality"
+ },
+ "essential.iml1515.betweenness.pct_essential_in_top": {
+  "value": 8.108108108108109,
+  "source": [
+   "data/essential_centrality_iML1515.npz"
+  ],
+  "function": "percfba.values.essential_centrality"
+ },
+ "essential.iml1515.betweenness.pct_all_in_top": {
+  "value": 10.03372681281619,
+  "source": [
+   "data/essential_centrality_iML1515.npz"
+  ],
+  "function": "percfba.values.essential_centrality"
+ },
+ "essential.iml1515.betweenness.mwu_p": {
+  "value": 0.0650693964909895,
+  "source": [
+   "data/essential_centrality_iML1515.npz"
+  ],
+  "function": "percfba.values.essential_centrality"
+ },
+ "essential.iml1515.closeness.n_essential": {
+  "value": 111,
+  "source": [
+   "data/essential_centrality_iML1515.npz"
+  ],
+  "function": "percfba.values.essential_centrality"
+ },
+ "essential.iml1515.closeness.mean_percentile_essential": {
+  "value": 0.5252601821560067,
+  "source": [
+   "data/essential_centrality_iML1515.npz"
+  ],
+  "function": "percfba.values.essential_centrality"
+ },
+ "essential.iml1515.closeness.mean_percentile_rest": {
+  "value": 0.4987598937552778,
+  "source": [
+   "data/essential_centrality_iML1515.npz"
+  ],
+  "function": "percfba.values.essential_centrality"
+ },
+ "essential.iml1515.closeness.median_score_essential": {
+  "value": 0.15427515905816802,
+  "source": [
+   "data/essential_centrality_iML1515.npz"
+  ],
+  "function": "percfba.values.essential_centrality"
+ },
+ "essential.iml1515.closeness.median_score_rest": {
+  "value": 0.15074326300121943,
+  "source": [
+   "data/essential_centrality_iML1515.npz"
+  ],
+  "function": "percfba.values.essential_centrality"
+ },
+ "essential.iml1515.closeness.pct_essential_in_top": {
+  "value": 5.405405405405405,
+  "source": [
+   "data/essential_centrality_iML1515.npz"
+  ],
+  "function": "percfba.values.essential_centrality"
+ },
+ "essential.iml1515.closeness.pct_all_in_top": {
+  "value": 10.075885328836424,
+  "source": [
+   "data/essential_centrality_iML1515.npz"
+  ],
+  "function": "percfba.values.essential_centrality"
+ },
+ "essential.iml1515.closeness.mwu_p": {
+  "value": 0.34537339892938135,
+  "source": [
+   "data/essential_centrality_iML1515.npz"
+  ],
+  "function": "percfba.values.essential_centrality"
+ },
  "fig00.core.n_metabolite": {
   "value": 72,
   "source": [

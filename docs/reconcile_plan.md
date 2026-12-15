@@ -176,6 +176,7 @@ Work is split into seven agent sessions, each one stage with a clear end point a
 | S5 | R6 notebooks, R7 figure fixes | Your machine | All eight notebooks run top to bottom from `data/` (or `data/smoke/`); PNGs written |
 | S6 | R8 docstrings, R12 docs site, R9 regression test | Folder access; `mkdocs build --strict` on your machine | `mkdocs build --strict` has no warnings; every public function has a docstring; `tests/` passes |
 | S7 | R10 paper edits | Folder access | `paper_edits.md` covers every M row and caption, using the full-run values |
+| S8 | U9 essential-reaction centrality (added 2026-12-14, Ryan) | Your machine (anaconda base, graph only) | `scripts/compute_essential_centrality.py` writes `data/essential_centrality_iML1515.npz`; values.json group `essential`; §4.4 `\todo` replaced in `paper_edits.md` |
 
 ### Rules for every session
 

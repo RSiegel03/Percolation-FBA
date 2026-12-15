@@ -503,8 +503,45 @@ Targeted removal now has 100 replicates per metric (was 20). New values, from `f
 Consequences for §4.5: the old means (0.991 / 0.991 / 0.988 / 0.994) change to 0.991 / 0.993 /
 0.991 / 0.993; betweenness still has the lowest median and is the one significant shift, but it no
 longer has the widest spread (its SD is the smallest). Fig. 8 caption "(20 replicates per
-metric)" → 100; Methods §3.8 likewise. The `\todo` on essential-reaction centrality ranks (U9)
-is still open: no code computes it yet.
+metric)" → 100; Methods §3.8 likewise. The essential-reaction `\todo` (U9) is §12a.
+
+## 12a. §4.4 essential-reaction centrality (U9, step S8)
+
+Computed by `scripts/compute_essential_centrality.py` → `data/essential_centrality_iML1515.npz`
+(graph only), compared by `percfba.targeted.essential_centrality`: the 111 reactions essential in
+the complete medium against the other 2,261 internal reactions, with the four Fig. 8 centralities.
+
+| Metric | mean percentile, essential | mean percentile, rest | essential in top 10 % (all reactions there) | MWU p |
+| --- | --- | --- | --- | --- |
+| degree | 0.528 | 0.499 | 8.1 % (9.0 %) | 0.28 |
+| excess degree | 0.528 | 0.499 | 8.1 % (9.0 %) | 0.28 |
+| betweenness | 0.549 | 0.498 | 8.1 % (10.0 %) | 0.065 |
+| closeness | 0.525 | 0.499 | 5.4 % (10.1 %) | 0.35 |
+
+Macros: `\MeanPercentileEssentialImlDegree`, `\MeanPercentileRestImlDegree`,
+`\PctEssentialInTopImlDegree`, `\PctAllInTopImlDegree`, `\MwuPImlDegree`, and the same with
+`ExcessDegree`→`Excess`, `Betweenness`, `Closeness` suffixes (see values.tex, group `essential`).
+Degree and excess degree give identical ranks (excess = degree − 1).
+
+Old (end of §4.4):
+> In \emph{i}ML1515, what matters is whether one of the 111 essential reactions is hit, which
+> suggests that these reactions are not concentrated among the most central ones \todo{test
+> directly: centrality ranks of the 111 essential reactions vs the rest}.
+
+New:
+> In \emph{i}ML1515, what matters is whether one of the 111 essential reactions is hit, and these
+> reactions are not concentrated among the most central ones. Their mean percentile rank is
+> 0.53 for degree, 0.55 for betweenness and 0.53 for closeness, against 0.50 for the other 2{,}261
+> internal reactions, and no metric separates the two groups (two-sided Mann--Whitney $p = 0.28$,
+> 0.065 and 0.35). Only 8\% of essential reactions are among the 10\% most central by degree or
+> betweenness, and 5\% by closeness. Centrality-targeted removal therefore hits essential reactions
+> about as often as random removal does.
+
+Also add to Methods §3.8 (end):
+> To test whether essential reactions are central, we compared the centralities of the 111
+> reactions essential in the complete medium with those of all other internal reactions
+> (percentile ranks, two-sided Mann--Whitney test).
+
 
 ## 13. Coverage check
 
@@ -532,6 +569,6 @@ is still open: no code computes it yet.
 | U5, U6 | §3 Media; Table 1 E (minimal) 13 / 252 matches `\EMinimalCore`, `\EMinimalIml` |
 | U7 | §5 base-structure figure |
 | U8 | §7 core paragraph (unchanged) |
-| U9 | §12, still open |
+| U9 | §12a (step S8) |
 | U10 | §9 Fig. 6 caption (unchanged) |
 | Full-run changes (fee6518) | fig04 iML f*, KS (§4, §8); fig05 boundaries (§8); figA3 (§7, §11); fig08 (§12) |
