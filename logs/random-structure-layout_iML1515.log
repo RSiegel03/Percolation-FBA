@@ -1,0 +1,10 @@
+[     0.0s] settings: sweep=random-structure, model=iML1515, seed=0, layout=True, layout_seed=42, layout_iterations=50, biomass=True
+[     0.0s] output: /home/rseag/UVM/F26/MOCS1/Final_Project/Code/data/random_structure_iML1515.npz
+Set parameter Username
+Set parameter LicenseID to value 2773321
+Academic license - for non-commercial use only - expires 2027-02-01
+[     5.3s] layout and structure: real
+[    61.4s]   real: scc 77.5 %, source 11.6 %, sink 7.7 %, isolated 3.2 %; reach 73.1 %, 505 stuck
+[    61.4s] layout and structure: rand
+[   119.5s]   rand: scc 90.0 %, source 1.9 %, sink 7.7 %, isolated 0.4 %; reach 96.1 %, 73 stuck
+[   119.5s] wrote /home/rseag/UVM/F26/MOCS1/Final_Project/Code/data/random_structure_iML1515.npz

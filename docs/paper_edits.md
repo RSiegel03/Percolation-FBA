@@ -20,23 +20,20 @@ Row IDs (M1–M18, U1–U10, D1–D11) refer to `docs/reconcile_plan.md`.
    file names change:
    - `figures/base_network_structure.png` → `figures/fig00_base_structure.png` (U7).
    - New `figures/figA3_growth_rate.png` (appendix, D8; label `fig:growth_rate`, §9 below).
-3. **Open decision D7 (needs Ryan).** The fig07 layout file (`random_structure_iML1515.npz`,
-   seed 0) was built from the SysBioChalmers ecModels copy of iML1515; every other iML1515
-   result, including the 1,000-seed ensemble behind Table 2, uses BiGG. The real-network numbers
-   are identical (5,252 nodes; 77.5 / 11.6 / 7.7 / 3.2 %; 73.1 %; 505 stuck). Only the single
-   randomized seed-0 network differs: ecModels SCC 89.8 %, source 2.0 %, reach 96.3 %, 70 stuck;
-   BiGG SCC 90.0 %, source 1.9 %, reach 96.1 %, 73 stuck. Both miss `2ohph_c`.
-   This file uses the cached ecModels values (D9: no re-run). Choose one:
-   - (a) keep them and add the Methods sentence in §3 below, or
-   - (b) re-run `python -m percfba.run random-structure --model iML1515 --layout --force`
-     (graph only, a few minutes, commented out in `scripts/run_full_sweeps.sh`), then
-     swap in the BiGG numbers. Edits marked **[D7]** change with this choice.
+3. **D7 resolved (Ryan, 2026-12-14): BiGG everywhere.** The fig07 layout file
+   (`random_structure_iML1515.npz`, seed 0) was re-run from the BiGG model, like every other
+   result. The real network is unchanged (77.5 / 11.6 / 7.7 / 3.2 %; 73.1 %; 505 stuck). The
+   randomized seed-0 network changed: SCC 90.0 %, source 1.9 %, sink 7.7 %, isolated 0.4 %,
+   reach 96.1 %, 73 stuck, and FBA makes **61 of 66** precursors (missing `kdo2lipid4_e`,
+   `ca2_c`, `murein5px4p_p`, `pheme_c`, `2ohph_c`). The old ecModels network made 65 of 66
+   (missing only `2ohph_c`), so the paper's "a single missing precursor" story for panel F no
+   longer fits this network. Edits marked **[D7]** use the BiGG numbers.
 
 ## 1. Abstract
 
 No change needed. All numbers still hold: 0.892 / 0.992 [`\PhiStarMeanCore`, `\PhiStarMeanIml`],
 111 essential reactions, "about 75 %" single-substrate reactions (74.1 / 76.1 %), 96 % vs 73 %
-reachability (ensemble 95.9 %, seed 0 96.3 %), 75 % of randomized networks do not grow.
+reachability (ensemble 95.9 %, seed 0 96.1 %), 75 % of randomized networks do not grow.
 
 ## 2. Background §2.3 Mean-field (M5)
 
@@ -90,14 +87,10 @@ New:
 > affects the plotted curves: 101 points on $[0, 1]$ for $\phi$ and $f$, and 51 points on
 > $\phi \in [0.95, 1]$ for the \emph{i}ML1515 growth-rate sweep.
 
-### §3.7 Randomized networks (D7 option a only) **[D7]**
+### §3.7 Randomized networks
 
-Add at the end of the "Flow structure" paragraph (only if D7 = keep):
-> The single randomized network drawn in Fig.~\ref{fig:random_structure} (seed 0) was built
-> from the ecModels distribution of \emph{i}ML1515 (SysBioChalmers), which gives the same
-> graph for the real network; all other results use the BiGG model.
-
-Also add (D3), so Table 2's randomized columns are defined:
+No model-source note is needed (D7: every result uses the BiGG model). Add (D3), so Table 2's
+randomized columns are defined:
 > Structural metrics of the randomized networks (flow zones, path length, diameter and network
 > expansion) are means over the same 1{,}000 seeds; path lengths on \emph{i}ML1515 use 200
 > random sources per network.
@@ -365,11 +358,11 @@ Old:
 
 New:
 > In one representative randomization of \emph{i}ML1515 (seed 0; ...), the one-way input layer
-> almost disappears (source nodes fall from 11.6\% to 2.0\% of nodes) and the recycling core grows
-> (the largest SCC rises from 77.5\% to 89.8\%). ... whereas the randomized network reaches
-> 96.3\%, with 70 stuck.
+> almost disappears (source nodes fall from 11.6\% to 1.9\% of nodes) and the recycling core grows
+> (the largest SCC rises from 77.5\% to 90.0\%). ... whereas the randomized network reaches
+> 96.1\%, with 73 stuck.
 
-[`\PctSourceRand` 2.037, `\PctSccRand` 89.78, `\ReachPctRand` 96.27, `\StuckRand` 70.]
+[`\PctSourceRand` 1.904, `\PctSccRand` 90.00, `\ReachPctRand` 96.11, `\StuckRand` 73.]
 
 Old (same paragraph):
 > shortening mean path length from $5.04$ to $4.15$ (diameter $16 \to 10.9$) in \emph{i}ML1515 and
@@ -383,9 +376,26 @@ New (ensemble means over 1,000 seeds, D3):
 3.688, `\RandDiameterMeanCore` 8.322.] "Isolated 3.2 % → 0.4 %; 2.8 % → 2.4 %" unchanged
 [`\RandPctIsolatedMeanIml` 0.40, `\RandPctIsolatedMeanCore` 2.36].
 
-### Second paragraph
+### Second paragraph **[D7]**
 
-Numbers match (1,000 / 247 / 394 / 359; 2.0 and 0.58 of 66; 65 of 66). No change.
+The ensemble numbers match (1,000 / 247 / 394 / 359; 2.0 and 0.58 of 66). The last sentence,
+about the seed-0 network of panel F, changes.
+
+Old:
+> Appendix Fig.~\ref{fig:random_structure}F illustrates this fragility directly: $65$ of $66$
+> ($98.5\%$) biomass precursors are produced at steady state, yet losing synthesis of a single
+> low-degree precursor reduces biomass growth to zero.
+
+New:
+> Fig.~\ref{fig:random_structure}F illustrates this fragility in the seed-0 network: $61$ of $66$
+> ($92.4\%$) biomass precursors are produced at steady state, yet the five missing ones (four
+> at the ends of peripheral pathways, the lipid A, murein, heme and ubiquinone precursors, plus
+> cytosolic calcium) are enough to reduce biomass growth to zero.
+
+[`\PrecMadeRand` 61, `\PrecNeededRand` 66.] Missing ids: `kdo2lipid4_e`, `murein5px4p_p`,
+`pheme_c`, `2ohph_c` (ubiquinone pathway), `ca2_c`. If you prefer the "single precursor" example,
+note that seed 0 misses 5 while the ensemble mean is 2.0; choosing another seed for the figure
+would be a new decision.
 
 ### Table 2 (`tab:rand_structure`; M14, U3, D3)
 
@@ -422,7 +432,7 @@ around the caption: every number in the table is now produced by repo code (U1�
 
 Old: "(network expansion 96\% in the seed-1 network, mean-field $S \approx 0.92$ at $\phi = f = 1$)"
 New: "(network expansion 96\% in the seed-0 network and on average over the ensemble, mean-field
-$S = 0.92$--$0.93$ at $\phi = f = 1$)"
+$S = 0.92$--$0.93$ at $\phi = f = 1$)" (seed 0: 96.1 %; ensemble: 95.9 %).
 
 ### Fig. 6 caption
 
@@ -435,8 +445,13 @@ Old:
 > (\texttt{murein5px4p\_p}).}
 
 New:
-> (\textbf{right: B, D, F}; seed 0) ... by a single missing peripheral precursor
-> (\texttt{2ohph\_c}).}
+> (\textbf{right: B, D, F}; seed 0) \emph{i}ML1515. ... \textbf{Bottom (E--F):} biomass inputs
+> produced or missing under strict mass balance ($Sv = 0$), illustrating a representative
+> failure where $61/66$ ($92.4\%$) precursors are synthesized yet growth is blocked
+> ($\mu = 0$) by five missing peripheral precursors.}
+
+Old caption phrase to replace: "where $65/66$ ($98.5\%$) precursors are synthesized yet growth is
+blocked ($\mu = 0.0$) by a single missing peripheral precursor (\texttt{murein5px4p\_p})".
 
 Also (label consistency): Fig. 7 is placed in the main text, but §4.6 calls it "Appendix
 Fig.~\ref{fig:random_structure}" (twice) and Fig. 6 "Appendix Fig.~\ref{fig:random}". Either move

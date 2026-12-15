@@ -14,12 +14,16 @@ FULL_GROWTH_RATE = {"textbook": 1.264, "iML1515": 20.727}
 TARGETED_C1 = {"Degree": (0.9912, 0.0097), "Excess Degree": (0.9905, 0.0059),
                "Betweenness": (0.9875, 0.0089), "Closeness": (0.9942, 0.0060)}
 
-# Panel titles of archive:results/random_vs_real_structure.png (iML1515, network seed 0).
+# fig07 panel numbers (iML1515, network seed 0). "real" matches the panel titles of
+# archive:results/random_vs_real_structure.png. "rand" is the BiGG re-run of 2026-12-14 (D7);
+# the archived figure used the ecModels copy of iML1515, whose seed-0 network gave
+# scc 89.8, source 2.0, sink 7.8, reach 96.3 %, 70 stuck, made 65, missing ["2ohph_c"].
 LAYOUT_FIGURE = {
     "real": dict(scc=77.5, source=11.6, sink=7.7, isolated=3.2, reach_pct=73.1, stuck=505,
                  made=66, growth=74.9, missing=[]),
-    "rand": dict(scc=89.8, source=2.0, sink=7.8, isolated=0.4, reach_pct=96.3, stuck=70,
-                 made=65, growth=0.0, missing=["2ohph_c"]),
+    "rand": dict(scc=90.0, source=1.9, sink=7.7, isolated=0.4, reach_pct=96.1, stuck=73,
+                 made=61, growth=0.0,
+                 missing=["2ohph_c", "ca2_c", "kdo2lipid4_e", "murein5px4p_p", "pheme_c"]),
 }
 
 

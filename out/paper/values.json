@@ -2604,49 +2604,49 @@
   "function": "percfba.figures.fig07_random_structure.summary"
  },
  "fig07.real.growth": {
-  "value": 74.89571939472701,
+  "value": 74.89571939472702,
   "source": [
    "data/random_structure_iML1515.npz"
   ],
   "function": "percfba.figures.fig07_random_structure.summary"
  },
  "fig07.rand.pct_scc": {
-  "value": 89.77532368621478,
+  "value": 90.00380807311501,
   "source": [
    "data/random_structure_iML1515.npz"
   ],
   "function": "percfba.figures.fig07_random_structure.summary"
  },
  "fig07.rand.pct_source": {
-  "value": 2.0373191165270375,
+  "value": 1.904036557501904,
   "source": [
    "data/random_structure_iML1515.npz"
   ],
   "function": "percfba.figures.fig07_random_structure.summary"
  },
  "fig07.rand.pct_sink": {
-  "value": 7.806549885757806,
+  "value": 7.6923076923076925,
   "source": [
    "data/random_structure_iML1515.npz"
   ],
   "function": "percfba.figures.fig07_random_structure.summary"
  },
  "fig07.rand.pct_isolated": {
-  "value": 0.38080731150038083,
+  "value": 0.39984767707539987,
   "source": [
    "data/random_structure_iML1515.npz"
   ],
   "function": "percfba.figures.fig07_random_structure.summary"
  },
  "fig07.rand.reach_pct": {
-  "value": 96.27064464571124,
+  "value": 96.11081513052744,
   "source": [
    "data/random_structure_iML1515.npz"
   ],
   "function": "percfba.figures.fig07_random_structure.summary"
  },
  "fig07.rand.stuck": {
-  "value": 70,
+  "value": 73,
   "source": [
    "data/random_structure_iML1515.npz"
   ],
@@ -2660,14 +2660,14 @@
   "function": "percfba.figures.fig07_random_structure.summary"
  },
  "fig07.rand.prec_reached": {
-  "value": 66,
+  "value": 65,
   "source": [
    "data/random_structure_iML1515.npz"
   ],
   "function": "percfba.figures.fig07_random_structure.summary"
  },
  "fig07.rand.prec_made": {
-  "value": 65,
+  "value": 61,
   "source": [
    "data/random_structure_iML1515.npz"
   ],
