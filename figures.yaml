@@ -2,6 +2,15 @@
 # Paths are relative to the repo root. `inputs` are cached results; figure scripts
 # never run FBA. Cached .npz files live in data/ (percfba.paths.data() looks only there).
 
+fig00_base_structure:
+  script: figures/fig00_base_structure.py
+  inputs: [data/random_structure_textbook.npz, data/random_structure_iML1515.npz]   # real-network layout only (real_pos, real_edges, real_objective); python -m percfba.run random-structure --model <model> --layout
+  outputs: [out/paper/fig00_base_structure.pdf, out/paper/fig00_base_structure.png]
+  replaces: [Project.zip:figures/base_network_structure.png]   # no script existed (U7)
+  used_in: {paper: fig:base_structure}
+  size: paper_full
+  note: iML1515 layout is fig07's real network; colours follow fig07 (exchange = source purple, biomass = yellow star), not the old tab10 blue/orange/green/red
+
 fig01_meanfield_synthetic:
   script: figures/fig01_meanfield_synthetic.py
   inputs: []   # synthetic pmfs; mean-field fixed point computed in the script (~30 s, no model, no FBA)

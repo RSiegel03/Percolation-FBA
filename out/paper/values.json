@@ -1263,6 +1263,70 @@
   ],
   "function": "percfba.values.random_structure"
  },
+ "fig00.core.n_metabolite": {
+  "value": 72,
+  "source": [
+   "data/random_structure_textbook.npz",
+   "data/random_structure_iML1515.npz"
+  ],
+  "function": "percfba.figures.fig00_base_structure.summary"
+ },
+ "fig00.core.n_internal_reaction": {
+  "value": 113,
+  "source": [
+   "data/random_structure_textbook.npz",
+   "data/random_structure_iML1515.npz"
+  ],
+  "function": "percfba.figures.fig00_base_structure.summary"
+ },
+ "fig00.core.n_exchange_reaction": {
+  "value": 27,
+  "source": [
+   "data/random_structure_textbook.npz",
+   "data/random_structure_iML1515.npz"
+  ],
+  "function": "percfba.figures.fig00_base_structure.summary"
+ },
+ "fig00.core.n_biomass_objective": {
+  "value": 1,
+  "source": [
+   "data/random_structure_textbook.npz",
+   "data/random_structure_iML1515.npz"
+  ],
+  "function": "percfba.figures.fig00_base_structure.summary"
+ },
+ "fig00.iml1515.n_metabolite": {
+  "value": 1877,
+  "source": [
+   "data/random_structure_textbook.npz",
+   "data/random_structure_iML1515.npz"
+  ],
+  "function": "percfba.figures.fig00_base_structure.summary"
+ },
+ "fig00.iml1515.n_internal_reaction": {
+  "value": 3019,
+  "source": [
+   "data/random_structure_textbook.npz",
+   "data/random_structure_iML1515.npz"
+  ],
+  "function": "percfba.figures.fig00_base_structure.summary"
+ },
+ "fig00.iml1515.n_exchange_reaction": {
+  "value": 355,
+  "source": [
+   "data/random_structure_textbook.npz",
+   "data/random_structure_iML1515.npz"
+  ],
+  "function": "percfba.figures.fig00_base_structure.summary"
+ },
+ "fig00.iml1515.n_biomass_objective": {
+  "value": 1,
+  "source": [
+   "data/random_structure_textbook.npz",
+   "data/random_structure_iML1515.npz"
+  ],
+  "function": "percfba.figures.fig00_base_structure.summary"
+ },
  "fig01.alpha0.5_f0.05.phi_c": {
   "value": 0.1325,
   "source": [],
