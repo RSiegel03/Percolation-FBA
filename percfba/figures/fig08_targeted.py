@@ -52,15 +52,29 @@ class TargetedResult:
 
     @property
     def uniform(self) -> RemovalRule:
+        """The uniform-removal baseline (first rule)."""
         return self.rules[0]
 
 
 def inputs() -> list[Path]:
+    """Data files the figure reads.
+
+    Returns
+    -------
+    list[Path]
+        Data files the figure reads; `paths.data` raises if one is missing.
+    """
     return [paths.data("targeted_iML1515.npz"), paths.data("complexity_iML1515.npz")]
 
 
 def load() -> TargetedResult:
-    """Thresholds and P_grow for uniform removal and each centrality rule."""
+    """Thresholds and P_grow for uniform removal and each centrality rule.
+
+    Returns
+    -------
+    TargetedResult
+        The figure's data for one model, read from the data folder.
+    """
     targeted = np.load(paths.data("targeted_iML1515.npz"))
     uniform = np.load(paths.data("complexity_iML1515.npz"))
     n_internal = int(targeted["N"])
@@ -83,7 +97,18 @@ def load() -> TargetedResult:
 
 
 def mann_whitney_p(result: TargetedResult) -> dict[str, float]:
-    """Each targeted rule vs uniform: two-sided Mann-Whitney U p-value on phi*_i."""
+    """Each targeted rule vs uniform: two-sided Mann-Whitney U p-value on phi*_i.
+
+    Parameters
+    ----------
+    result : TargetedResult
+        Output of `load`.
+
+    Returns
+    -------
+    dict of str to float
+        Rule name -> p-value, for every rule except uniform.
+    """
     uniform = result.uniform.complexity_threshold
     return {rule.key: stats.mannwhitneyu(rule.complexity_threshold, uniform,
                                          alternative="two-sided").pvalue
@@ -91,7 +116,18 @@ def mann_whitney_p(result: TargetedResult) -> dict[str, float]:
 
 
 def report(result: TargetedResult) -> str:
-    """phi*_i statistics per rule and the MWU p vs uniform (raw and Bonferroni x4)."""
+    """phi*_i statistics per rule and the MWU p vs uniform (raw and Bonferroni x4).
+
+    Parameters
+    ----------
+    result : TargetedResult
+        Output of `load`.
+
+    Returns
+    -------
+    str
+        Multi-line text that `main` prints.
+    """
     lines = [f"iML1515, N = {result.n_internal} internal reactions; phi*_i mean +/- SD (ddof=1), "
              f"[SD ddof=0 as printed by C1]:"]
     p_values = mann_whitney_p(result)
@@ -109,7 +145,17 @@ def report(result: TargetedResult) -> str:
 
 # ---------------------------------------------------------------- panels
 def panel_pgrow(ax: Axes, result: TargetedResult, legend: bool = True) -> None:
-    """(a) P_grow per rule, with the Wilson band of uniform removal."""
+    """(a) P_grow per rule, with the Wilson band of uniform removal.
+
+    Parameters
+    ----------
+    ax : matplotlib.axes.Axes
+        Panel to draw into.
+    result : TargetedResult
+        Output of `load`.
+    legend : bool, default True
+        Draw a legend inside the panel.
+    """
     grid = result.complexity_grid
     low, high = result.uniform.p_grow_ci
     ax.fill_between(grid, low, high, color=result.uniform.color, alpha=0.15, lw=0,
@@ -123,7 +169,17 @@ def panel_pgrow(ax: Axes, result: TargetedResult, legend: bool = True) -> None:
 
 
 def panel_thresholds(ax: Axes, result: TargetedResult, seed: int = 0) -> None:
-    """(b) jittered strip of phi*_i per rule with a mean +/- SD bar."""
+    """(b) jittered strip of phi*_i per rule with a mean +/- SD bar.
+
+    Parameters
+    ----------
+    ax : matplotlib.axes.Axes
+        Panel to draw into.
+    result : TargetedResult
+        Output of `load`.
+    seed : int, default 0
+        Seed of the horizontal jitter (no effect on the data).
+    """
     rng = np.random.default_rng(seed)  # horizontal jitter only
     for i, rule in enumerate(result.rules):
         threshold = rule.complexity_threshold
@@ -138,7 +194,20 @@ def panel_thresholds(ax: Axes, result: TargetedResult, seed: int = 0) -> None:
 
 
 def plot(axes, legend: bool = False) -> TargetedResult:
-    """Draw (a) and (b) into two axes. Returns the loaded result."""
+    """Draw (a) and (b) into two axes. Returns the loaded result.
+
+    Parameters
+    ----------
+    axes : array of matplotlib.axes.Axes
+        Axes to draw into, laid out as `make` does.
+    legend : bool, default False
+        Draw a legend inside the panel.
+
+    Returns
+    -------
+    TargetedResult
+        The results drawn.
+    """
     result = load()
     panel_pgrow(axes[0], result, legend=legend)
     panel_thresholds(axes[1], result)
@@ -146,7 +215,18 @@ def plot(axes, legend: bool = False) -> TargetedResult:
 
 
 def make(target: str = "paper") -> Figure:
-    """The full figure, with panel letters, model header and one figure legend."""
+    """The full figure, with panel letters, model header and one figure legend.
+
+    Parameters
+    ----------
+    target : str, default 'paper'
+        Style target for `style.use` and `style.size` ("paper").
+
+    Returns
+    -------
+    Figure
+        The figure, not yet saved (see `main`).
+    """
     style.use(target)
     fig, axes = plt.subplots(1, 2, figsize=style.size("paper_full", aspect=0.38),
                              layout="constrained")
@@ -160,7 +240,13 @@ def make(target: str = "paper") -> Figure:
 
 
 def summary() -> dict[str, float | int]:
-    """phi*_i mean, SD (ddof = 1), median and MWU p vs uniform, per removal rule."""
+    """phi*_i mean, SD (ddof = 1), median and MWU p vs uniform, per removal rule.
+
+    Returns
+    -------
+    dict[str, float | int]
+        Caption numbers, keyed as in values.json without the figure prefix.
+    """
     result = load()
     p_values = mann_whitney_p(result)
     out = {"N": result.n_internal}

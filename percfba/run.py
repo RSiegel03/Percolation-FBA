@@ -108,6 +108,13 @@ Grid = tuple[float, float, int]       # (start, stop, number of points), for np.
 
 # ---------------------------------------------------------------- arguments
 def build_parser() -> argparse.ArgumentParser:
+    """The argument parser behind ``python -m percfba.run --help``.
+
+    Returns
+    -------
+    argparse.ArgumentParser
+        One positional `sweep` and every option of every sweep.
+    """
     parser = argparse.ArgumentParser(
         prog="python -m percfba.run",
         description="Run one sweep and write its file to $PERCFBA_DATA (default data/).\n\n"
@@ -170,7 +177,18 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    """Parse the command line and reject option combinations that do not apply."""
+    """Parse the command line and reject option combinations that do not apply.
+
+    Parameters
+    ----------
+    argv : list of str, optional
+        Arguments without the program name. Defaults to sys.argv[1:].
+
+    Returns
+    -------
+    argparse.Namespace
+        The parsed options (defaults still None; see `resolve`).
+    """
     parser = build_parser()
     args = parser.parse_args(argv)
     defaults = vars(parser.parse_args([args.sweep, "--model", args.model]))
@@ -205,7 +223,45 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 # ---------------------------------------------------------------- resolved settings
 @dataclass
 class Settings:
-    """Every setting of one sweep after defaults are filled in. None = does not apply."""
+    """Every setting of one sweep after defaults are filled in. None = does not apply.
+
+    Attributes
+    ----------
+    sweep : str
+        Sweep name, e.g. "complexity".
+    model : str
+        Model id, or "both" (random-ensemble).
+    out : pathlib.Path or None
+        Output file.
+    n_reps : int or None
+        Replicates, or randomized networks.
+    seed : int or None
+        RNG seed, or first network seed.
+    complexity_grid, richness_grid : Grid or None
+        phi and f grids.
+    along : str or None
+        mu: "complexity", "richness" or "joint".
+    source : str or None
+        mu: input file in the data folder.
+    alpha : float or None
+        targeted: centrality bias exponent.
+    pareto_shape : float or None
+        targeted: Pareto noise shape.
+    models : list of str or None
+        random-ensemble: model ids in the file.
+    chunk : int or None
+        random-ensemble: seeds per child process.
+    n_sources : int or None
+        random-structure: path sources, 0 = all.
+    path_seed : int or None
+        random-structure: path sample seed.
+    layout : bool
+        random-structure --layout (the Fig. 7 file).
+    layout_seed, layout_iterations : int or None
+        --layout: spring-layout seed and iterations.
+    biomass : bool or None
+        --layout: run the biomass-precursor check.
+    """
     sweep: str
     model: str                               # model id, or "both" (random-ensemble)
     out: Path | None = None                  # output file
@@ -227,7 +283,13 @@ class Settings:
     biomass: bool | None = None              # --layout: run the biomass-precursor check
 
     def describe(self) -> str:
-        """The settings that apply, as 'name=value' pairs (for the log)."""
+        """The settings that apply, as 'name=value' pairs (for the log).
+
+        Returns
+        -------
+        str
+            Comma-separated pairs, without `out` and without unset (None) fields.
+        """
         return ", ".join(f"{f.name}={getattr(self, f.name)}" for f in fields(self)
                          if f.name != "out" and getattr(self, f.name) is not None
                          and not (f.name == "layout" and not self.layout))
@@ -282,7 +344,18 @@ def _resolve_mu(args: argparse.Namespace, settings: Settings) -> str:
 
 
 def resolve(args: argparse.Namespace) -> Settings:
-    """Fill in every default, including the output file name."""
+    """Fill in every default, including the output file name.
+
+    Parameters
+    ----------
+    args : argparse.Namespace
+        Output of `parse_args`.
+
+    Returns
+    -------
+    Settings
+        Every setting that applies to the sweep.
+    """
     sweep, model_id = args.sweep, args.model
     is_iml = model_id == "iML1515"
     settings = Settings(sweep=sweep, model=model_id)
@@ -333,14 +406,38 @@ def resolve(args: argparse.Namespace) -> Settings:
 
 # ---------------------------------------------------------------- metadata, output
 def command_line(argv: list[str]) -> str:
-    """The command as typed, with PERCFBA_DATA in front when it is set."""
+    """The command as typed, with PERCFBA_DATA in front when it is set.
+
+    Parameters
+    ----------
+    argv : list of str
+        Arguments without the program name.
+
+    Returns
+    -------
+    str
+        E.g. "python -m percfba.run complexity --model textbook".
+    """
     env = (f"PERCFBA_DATA={shlex.quote(os.environ['PERCFBA_DATA'])} "
            if "PERCFBA_DATA" in os.environ else "")
     return env + "python -m percfba.run " + shlex.join(argv)
 
 
 def stamps(argv: list[str], solver: str | None = None) -> dict:
-    """Provenance stored in every output file: command, git hash, time and versions."""
+    """Provenance stored in every output file: command, git hash, time and versions.
+
+    Parameters
+    ----------
+    argv : list of str
+        Arguments without the program name.
+    solver : str, optional
+        Module name of the LP solver interface that ran the FBA.
+
+    Returns
+    -------
+    dict
+        Stamp name -> string.
+    """
     import networkx as nx
     stamp = dict(command=command_line(argv), git_hash=paths.git_hash(),
                  created=datetime.now(timezone.utc).isoformat(timespec="seconds"),
@@ -357,7 +454,20 @@ def stamps(argv: list[str], solver: str | None = None) -> dict:
 
 
 def compare(path: Path, result: dict) -> bool:
-    """Compare the keys `result` shares with the existing file. True if all match."""
+    """Compare the keys `result` shares with the existing file, logging each mismatch.
+
+    Parameters
+    ----------
+    path : pathlib.Path
+        Existing .npz or .json output.
+    result : dict
+        The new result.
+
+    Returns
+    -------
+    bool
+        True if every shared key holds equal values.
+    """
     existing = np.load(path, allow_pickle=False)
     all_same = True
     for key, value in result.items():
@@ -376,7 +486,22 @@ def compare(path: Path, result: dict) -> bool:
 def finish(args: argparse.Namespace, settings: Settings, result: dict, stamp: dict) -> int:
     """--check: compare with the existing file; else write it (npz, or json for essentiality).
 
-    Returns the exit code."""
+    Parameters
+    ----------
+    args : argparse.Namespace
+        Parsed options (for --check).
+    settings : Settings
+        Resolved settings (for the output path).
+    result : dict
+        Arrays or JSON fields to save.
+    stamp : dict
+        Provenance from `stamps`, saved with the result.
+
+    Returns
+    -------
+    int
+        Exit code: 0 on success, 1 if --check found a mismatch.
+    """
     out = settings.out
     if args.check:
         all_same = compare(out, result)
@@ -393,7 +518,20 @@ def finish(args: argparse.Namespace, settings: Settings, result: dict, stamp: di
 
 
 def load_model(model_id: str):
-    """Load the model on the complete medium. Returns (ModelSetup, solver module name)."""
+    """Load the model on the complete medium.
+
+    Parameters
+    ----------
+    model_id : str
+        "textbook" or "iML1515".
+
+    Returns
+    -------
+    setup : percfba.model.ModelSetup
+        The model and its reaction lists.
+    solver : str
+        Module name of the LP solver interface.
+    """
     from percfba.model import load
     setup = load(model_id, log=log)
     solver = setup.model.solver.interface.__name__
@@ -406,7 +544,17 @@ def load_model(model_id: str):
 
 # ---------------------------------------------------------------- FBA sweeps
 def mean_field_inputs(setup):
-    """Empirical degree pmfs, f_supplied and k of the model (no FBA); a meanfield.DegreeStats."""
+    """Empirical degree pmfs, f_supplied and k of the model (no FBA).
+
+    Parameters
+    ----------
+    setup : percfba.model.ModelSetup
+        The loaded model.
+
+    Returns
+    -------
+    percfba.meanfield.DegreeStats
+    """
     from percfba import meanfield
     from percfba.model import model_to_graph
 
@@ -420,7 +568,17 @@ def mean_field_inputs(setup):
 
 
 def essentiality_counts(setup):
-    """Essential reactions and exchanges (sweeps.Essentiality), logged."""
+    """Essential reactions and exchanges, logged.
+
+    Parameters
+    ----------
+    setup : percfba.model.ModelSetup
+        The loaded model.
+
+    Returns
+    -------
+    percfba.sweeps.Essentiality
+    """
     from percfba.sweeps import essentiality
     counts = essentiality(setup)
     log(f"essential reactions: complete medium E = {counts.n_essential_complete}, minimal medium "
@@ -430,7 +588,20 @@ def essentiality_counts(setup):
 
 
 def run_essentiality(settings: Settings, setup) -> dict:
-    """Growth rates and essential-reaction counts on the complete and minimal media."""
+    """Growth rates and essential-reaction counts on the complete and minimal media.
+
+    Parameters
+    ----------
+    settings : Settings
+        Resolved settings (`resolve`).
+    setup : percfba.model.ModelSetup
+        Model on the complete medium (`load_model`).
+
+    Returns
+    -------
+    dict
+        Arrays under the data keys of model_summary_<model>.json (see docs/VARIABLES.md), as JSON fields.
+    """
     counts = essentiality_counts(setup)
     model = setup.model
     growth_complete = model.slim_optimize()
@@ -445,7 +616,20 @@ def run_essentiality(settings: Settings, setup) -> dict:
 
 
 def run_complexity(settings: Settings, setup) -> dict:
-    """Complexity sweep (paper §4.2): FBA thresholds n*_phi and the mean-field curve S(phi)."""
+    """Complexity sweep (paper §4.2): FBA thresholds n*_phi and the mean-field curve S(phi).
+
+    Parameters
+    ----------
+    settings : Settings
+        Resolved settings (`resolve`).
+    setup : percfba.model.ModelSetup
+        Model on the complete medium (`load_model`).
+
+    Returns
+    -------
+    dict
+        Arrays under the data keys of complexity_<model>.npz (see docs/VARIABLES.md).
+    """
     from percfba import meanfield
     from percfba.sweeps import complexity_sweep, logistic_fit, p_grow
 
@@ -473,7 +657,20 @@ def run_complexity(settings: Settings, setup) -> dict:
 
 
 def run_richness(settings: Settings, setup) -> dict:
-    """Richness sweep (paper §4.3): FBA thresholds n*_f and the mean-field curve S(f)."""
+    """Richness sweep (paper §4.3): FBA thresholds n*_f and the mean-field curve S(f).
+
+    Parameters
+    ----------
+    settings : Settings
+        Resolved settings (`resolve`).
+    setup : percfba.model.ModelSetup
+        Model on the complete medium (`load_model`).
+
+    Returns
+    -------
+    dict
+        Arrays under the data keys of richness_<model>.npz (see docs/VARIABLES.md).
+    """
     from percfba import meanfield
     from percfba.sweeps import richness_sweep
 
@@ -493,7 +690,20 @@ def run_richness(settings: Settings, setup) -> dict:
 
 
 def run_joint(settings: Settings, setup) -> dict:
-    """Joint (f, phi) sweep (paper §4.4): FBA P_grow and mean-field S^k on one grid."""
+    """Joint (f, phi) sweep (paper §4.4): FBA P_grow and mean-field S^k on one grid.
+
+    Parameters
+    ----------
+    settings : Settings
+        Resolved settings (`resolve`).
+    setup : percfba.model.ModelSetup
+        Model on the complete medium (`load_model`).
+
+    Returns
+    -------
+    dict
+        Arrays under the data keys of joint_<model>.npz (see docs/VARIABLES.md).
+    """
     from percfba import meanfield
     from percfba.sweeps import joint_sweep
 
@@ -591,7 +801,23 @@ def _log_replay(source: str, matches: bool) -> None:
 
 
 def run_mu(settings: Settings, setup) -> dict:
-    """Growth rate mu of the damaged networks along one sweep (paper §4.5)."""
+    """Growth rate mu of the damaged networks along one sweep (paper §4.5).
+
+    `settings.along` picks the sweep whose replicates are replayed: complexity (mu_<model>.npz),
+    richness (mu_richness_<model>.npz) or joint (mu_joint_<model>.npz).
+
+    Parameters
+    ----------
+    settings : Settings
+        Resolved settings (`resolve`).
+    setup : percfba.model.ModelSetup
+        Model on the complete medium (`load_model`).
+
+    Returns
+    -------
+    dict
+        Arrays under the data keys of the output file (see docs/VARIABLES.md).
+    """
     full_growth_rate = setup.model.slim_optimize()
     source = np.load(paths.data(settings.source))
     along = {"complexity": _mu_along_complexity, "richness": _mu_along_richness,
@@ -600,7 +826,20 @@ def run_mu(settings: Settings, setup) -> dict:
 
 
 def run_targeted(settings: Settings, setup) -> dict:
-    """Centrality-targeted removal: thresholds n* per centrality metric."""
+    """Centrality-targeted removal: thresholds n* per centrality metric.
+
+    Parameters
+    ----------
+    settings : Settings
+        Resolved settings (`resolve`).
+    setup : percfba.model.ModelSetup
+        Model on the complete medium (`load_model`).
+
+    Returns
+    -------
+    dict
+        Arrays under the data keys of targeted_<model>.npz (see docs/VARIABLES.md).
+    """
     from percfba.targeted import targeted_sweep
 
     n_internal = len(setup.internal)
@@ -618,6 +857,17 @@ def run_targeted(settings: Settings, setup) -> dict:
 
 # ---------------------------------------------------------------- random networks
 def checkpoint_path(settings: Settings) -> Path:
+    """Where random-ensemble keeps finished records between chunks: <out>.partial.json.
+
+    Parameters
+    ----------
+    settings : Settings
+        Resolved settings (for the output path).
+
+    Returns
+    -------
+    pathlib.Path
+    """
     return settings.out.with_name(settings.out.stem + ".partial.json")
 
 
@@ -687,7 +937,20 @@ def run_random_ensemble(settings: Settings) -> tuple[dict, str]:
     """Classify the growth failure of every randomized network, per model (paper §4.6, Fig. 6).
 
     Seeds run in chunks, each chunk in a fresh child process (randomize.classify_chunk), and
-    the records are checkpointed after every chunk. Returns (result, solver module name)."""
+    the records are checkpointed after every chunk; rerunning the same command resumes.
+
+    Parameters
+    ----------
+    settings : Settings
+        Resolved settings (models, seeds, chunk size, output path).
+
+    Returns
+    -------
+    result : dict
+        Arrays under the data keys of random_ensemble_1000.npz.
+    solver : str
+        Module name of the LP solver interface.
+    """
     import cobra
     from percfba.randomize import OUTCOME_CATS
 
@@ -720,7 +983,18 @@ def run_random_ensemble(settings: Settings) -> tuple[dict, str]:
 
 
 def run_random_structure(settings: Settings) -> dict:
-    """D3: graph statistics of the real network and of every randomized network (no FBA)."""
+    """D3: graph statistics of the real network and of every randomized network (no FBA).
+
+    Parameters
+    ----------
+    settings : Settings
+        Resolved settings (model, seeds, path sampling, output path).
+
+    Returns
+    -------
+    dict
+        Arrays under the data keys of random_structure_ensemble_<model>.npz.
+    """
     from percfba import randomize
     from percfba.network_stats import MODEL_SOURCE, load_graph, structure_row
 
@@ -753,7 +1027,18 @@ def run_random_structure(settings: Settings) -> dict:
 def run_random_layout(settings: Settings) -> tuple[dict, str]:
     """Fig. 7 data: real vs one randomized network, layouts and per-node classes.
 
-    Returns (result, solver module name)."""
+    Parameters
+    ----------
+    settings : Settings
+        Resolved settings (model, seed, layout options, output path).
+
+    Returns
+    -------
+    result : dict
+        Arrays under the data keys of random_structure_<model>.npz.
+    solver : str
+        Module name of the LP solver interface.
+    """
     import cobra
     from percfba import randomize
     from percfba.network_stats import MODEL_SOURCE, load_graph
@@ -788,6 +1073,18 @@ FBA_RUNNERS = {"essentiality": run_essentiality, "complexity": run_complexity,
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Command line entry point: parse, resolve, run the sweep, then save or --check.
+
+    Parameters
+    ----------
+    argv : list of str, optional
+        Arguments without the program name. Defaults to sys.argv[1:].
+
+    Returns
+    -------
+    int
+        Exit code.
+    """
     argv = sys.argv[1:] if argv is None else list(argv)
     args = parse_args(argv)
     settings = resolve(args)

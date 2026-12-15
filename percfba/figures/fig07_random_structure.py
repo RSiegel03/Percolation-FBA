@@ -77,10 +77,12 @@ class NetworkLayout:
 
     @property
     def degree(self) -> np.ndarray:
+        """Total (in + out) degree of every node."""
         return np.bincount(self.edges.ravel(), minlength=len(self.position))
 
     @property
     def biomass_node(self) -> int:
+        """Index of the biomass (objective) reaction node."""
         return int(np.flatnonzero(self.objective)[0])
 
     @property
@@ -100,11 +102,24 @@ _DATA_KEY = {"position": "pos", "n_stuck_metabolites": "stuck_mets",
 
 # ---------------------------------------------------------------- data
 def inputs() -> list[Path]:
+    """Data files the figure reads.
+
+    Returns
+    -------
+    list[Path]
+        Data files the figure reads; `paths.data` raises if one is missing.
+    """
     return [paths.data(DATA_FILE)]
 
 
 def load() -> tuple[np.ndarray, dict[str, NetworkLayout]]:
-    """(node names, {"real" | "rand": NetworkLayout})."""
+    """(node names, {"real" | "rand": NetworkLayout}).
+
+    Returns
+    -------
+    tuple[numpy.ndarray, dict[str, NetworkLayout]]
+        The figure's data for one model, read from the data folder.
+    """
     data = np.load(paths.data(DATA_FILE))
     networks = {}
     for network in NETWORKS:
@@ -115,7 +130,20 @@ def load() -> tuple[np.ndarray, dict[str, NetworkLayout]]:
 
 
 def report(names: np.ndarray, networks: dict[str, NetworkLayout]) -> str:
-    """Zones, reachability, precursor checks and growth of each network."""
+    """Zones, reachability, precursor checks and growth of each network.
+
+    Parameters
+    ----------
+    names : numpy.ndarray
+        Node ids, indexed like the layout arrays.
+    networks : dict[str, NetworkLayout]
+        "real" and "rand" -> NetworkLayout.
+
+    Returns
+    -------
+    str
+        Multi-line text that `main` prints.
+    """
     lines = []
     for network in NETWORKS:
         layout = networks[network]
@@ -172,7 +200,15 @@ OBJECTIVE_HANDLE = _dot("biomass objective", OBJECTIVE_STYLE["c"], marker="*", m
 
 # ---------------------------------------------------------------- panels
 def panel_zones(ax: Axes, layout: NetworkLayout) -> None:
-    """(a, b) flow zones; edges touching a peripheral node are drawn darker."""
+    """(a, b) flow zones; edges touching a peripheral node are drawn darker.
+
+    Parameters
+    ----------
+    ax : matplotlib.axes.Axes
+        Panel to draw into.
+    layout : NetworkLayout
+        One network ("real" or "rand") from `load`.
+    """
     peripheral = layout.zone_source | layout.zone_sink | layout.zone_isolated
     touches = peripheral[layout.edges].any(1)
     _edges(ax, layout, ~touches, "#b0b0b0", 0.02, 0.15)
@@ -184,7 +220,15 @@ def panel_zones(ax: Axes, layout: NetworkLayout) -> None:
 
 
 def panel_reach(ax: Axes, layout: NetworkLayout) -> None:
-    """(c, d) reachability; edges touching a low-degree node (<= 4) are drawn darker."""
+    """(c, d) reachability; edges touching a low-degree node (<= 4) are drawn darker.
+
+    Parameters
+    ----------
+    ax : matplotlib.axes.Axes
+        Panel to draw into.
+    layout : NetworkLayout
+        One network ("real" or "rand") from `load`.
+    """
     peripheral = layout.degree <= 4
     touches = peripheral[layout.edges].any(1)
     _edges(ax, layout, ~touches, "#b0b0b0", 0.02, 0.15)
@@ -213,7 +257,17 @@ def _label_missing(ax: Axes, layout: NetworkLayout, missing: np.ndarray, names: 
 
 
 def panel_biomass(ax: Axes, layout: NetworkLayout, names: np.ndarray) -> None:
-    """(e, f) precursors made / missing, with the blocked producers of each missing one."""
+    """(e, f) precursors made / missing, with the blocked producers of each missing one.
+
+    Parameters
+    ----------
+    ax : matplotlib.axes.Axes
+        Panel to draw into.
+    layout : NetworkLayout
+        One network ("real" or "rand") from `load`.
+    names : numpy.ndarray
+        Node ids, indexed like the layout arrays.
+    """
     position, biomass, edges = layout.position, layout.biomass_node, layout.edges
     _edges(ax, layout, slice(None), "#cccccc", 0.015, 0.15)
     background = ~(layout.precursor_needed | layout.objective)
@@ -260,7 +314,18 @@ LEGENDS = [
 
 
 def plot(axes) -> tuple[np.ndarray, dict[str, NetworkLayout]]:
-    """axes: 3 x 3 array; columns real, randomized, legend. Returns load()'s result."""
+    """axes: 3 x 3 array; columns real, randomized, legend. Returns load()'s result.
+
+    Parameters
+    ----------
+    axes : array of matplotlib.axes.Axes
+        Axes to draw into, laid out as `make` does.
+
+    Returns
+    -------
+    tuple[numpy.ndarray, dict[str, NetworkLayout]]
+        The results drawn.
+    """
     names, networks = load()
     for col, network in enumerate(NETWORKS):
         layout = networks[network]
@@ -275,7 +340,18 @@ def plot(axes) -> tuple[np.ndarray, dict[str, NetworkLayout]]:
 
 
 def make(target: str = "paper") -> Figure:
-    """The full figure, with column headers, legends and panel letters."""
+    """The full figure, with column headers, legends and panel letters.
+
+    Parameters
+    ----------
+    target : str, default 'paper'
+        Style target for `style.use` and `style.size` ("paper").
+
+    Returns
+    -------
+    Figure
+        The figure, not yet saved (see `main`).
+    """
     style.use(target)
     fig, axes = plt.subplots(3, 3, figsize=style.size("paper_full", aspect=1.18),
                              layout="constrained", width_ratios=[1, 1, 0.42])
@@ -285,7 +361,13 @@ def make(target: str = "paper") -> Figure:
 
 
 def summary() -> dict[str, float | int]:
-    """Flow zones, reachability and precursor checks of the real and seed-0 randomized iML1515."""
+    """Flow zones, reachability and precursor checks of the real and seed-0 randomized iML1515.
+
+    Returns
+    -------
+    dict[str, float | int]
+        Caption numbers, keyed as in values.json without the figure prefix.
+    """
     _, networks = load()
     out = {}
     for network in NETWORKS:

@@ -59,11 +59,29 @@ class DegreeSet:
 
 
 def inputs() -> list[Path]:
+    """Data files the figure reads.
+
+    Returns
+    -------
+    list[Path]
+        Data files the figure reads; `paths.data` raises if one is missing.
+    """
     return [paths.data(f"meanfield_inputs_{model_id}.npz") for model_id in MODELS]
 
 
 def load(model_id: str) -> list[DegreeSet]:
-    """The four degree sets of one model, in column order."""
+    """The four degree sets of one model, in column order.
+
+    Parameters
+    ----------
+    model_id : str
+        "textbook" or "iML1515".
+
+    Returns
+    -------
+    list[DegreeSet]
+        The figure's data for one model, read from the data folder.
+    """
     data = np.load(paths.data(f"meanfield_inputs_{model_id}.npz"))
     columns = list(data["fit_cols"])
     tail_fits = data["deg_fits"][:, 0, :]   # [distribution, column]; fit mode 0 = tail (KS xmin)
@@ -82,7 +100,20 @@ def load(model_id: str) -> list[DegreeSet]:
 
 
 def report(model_id: str, degree_sets: list[DegreeSet]) -> str:
-    """Table of tail fits and likelihood-ratio tests for one model."""
+    """Table of tail fits and likelihood-ratio tests for one model.
+
+    Parameters
+    ----------
+    model_id : str
+        "textbook" or "iML1515".
+    degree_sets : list[DegreeSet]
+        Output of `load`: one per degree distribution.
+
+    Returns
+    -------
+    str
+        Multi-line text that `main` prints.
+    """
     lines = [f"{model_id}:",
              f"  {'distribution':32s} {'n':>5} {'k_min':>5} {'n_tail':>6} {'k_max':>5} "
              f"{'alpha':>6} {'+/-':>5}   {'R(PL/LN)':>8} {'p':>7}   {'R(PL/exp)':>9} {'p':>7}"]
@@ -97,6 +128,13 @@ def report(model_id: str, degree_sets: list[DegreeSet]) -> str:
 
 
 def handles() -> list[Line2D]:
+    """Legend entries for the CCDF panels.
+
+    Returns
+    -------
+    list[Line2D]
+        Legend handles.
+    """
     return [Line2D([], [], **DATA_STYLE, label="data"),
             Line2D([], [], color=FIT_COLOR, label=r"power-law fit, $k \geq k_{\min}$"),
             Line2D([], [], color="0.5", ls=":", lw=0.8, label=r"$k_{\min}$")]
@@ -104,7 +142,17 @@ def handles() -> list[Line2D]:
 
 # ---------------------------------------------------------------- panels
 def panel_ccdf(ax: Axes, degree_set: DegreeSet, legend: bool = False) -> None:
-    """Empirical CCDF, tail fit and k_min line on log-log axes."""
+    """Empirical CCDF, tail fit and k_min line on log-log axes.
+
+    Parameters
+    ----------
+    ax : matplotlib.axes.Axes
+        Panel to draw into.
+    degree_set : DegreeSet
+        One degree distribution and its tail fit.
+    legend : bool, default False
+        Draw a legend inside the panel.
+    """
     ax.loglog(degree_set.ccdf_k, degree_set.ccdf, **DATA_STYLE)
     ax.loglog(degree_set.fit_k, degree_set.fit_ccdf, color=FIT_COLOR)
     ax.axvline(degree_set.k_min, color="0.5", ls=":", lw=0.8)
@@ -126,7 +174,22 @@ def _integer_ticks(ax: Axes, max_degree: int) -> None:
 
 def plot(axes, models: list[str] = MODELS,
          legend: bool | str = "below") -> list[list[DegreeSet]]:
-    """Rows = models, columns = degree sets. Returns the degree sets per model."""
+    """Rows = models, columns = degree sets. Returns the degree sets per model.
+
+    Parameters
+    ----------
+    axes : array of matplotlib.axes.Axes
+        Axes to draw into, laid out as `make` does.
+    models : list of str, default MODELS
+        Model ids, one row each.
+    legend : bool or "below", default 'below'
+        True: a legend inside the panel; "below": under it; False: no legend.
+
+    Returns
+    -------
+    list[list[DegreeSet]]
+        The results drawn.
+    """
     results = []
     for row, model_id in enumerate(models):
         degree_sets = load(model_id)
@@ -146,7 +209,18 @@ def plot(axes, models: list[str] = MODELS,
 
 
 def make(target: str = "paper") -> Figure:
-    """The full figure, with panel letters and the model name as a row header."""
+    """The full figure, with panel letters and the model name as a row header.
+
+    Parameters
+    ----------
+    target : str, default 'paper'
+        Style target for `style.use` and `style.size` ("paper").
+
+    Returns
+    -------
+    Figure
+        The figure, not yet saved (see `main`).
+    """
     style.use(target)
     fig, axes = plt.subplots(2, 4, figsize=style.size("paper_full", aspect=0.52),
                              layout="constrained")
@@ -160,7 +234,13 @@ def make(target: str = "paper") -> Figure:
 
 
 def summary() -> dict[str, float]:
-    """Tail power-law fit and likelihood-ratio tests per degree distribution, per model."""
+    """Tail power-law fit and likelihood-ratio tests per degree distribution, per model.
+
+    Returns
+    -------
+    dict[str, float]
+        Caption numbers, keyed as in values.json without the figure prefix.
+    """
     out = {}
     for model_id in MODELS:
         slug = style.MODEL_SLUG[model_id]

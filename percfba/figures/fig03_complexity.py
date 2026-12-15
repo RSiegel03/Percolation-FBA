@@ -75,11 +75,29 @@ class ComplexityResult:
 
 
 def inputs() -> list[Path]:
+    """Data files the figure reads.
+
+    Returns
+    -------
+    list[Path]
+        Data files the figure reads; `paths.data` raises if one is missing.
+    """
     return [paths.data(f"complexity_{model_id}.npz") for model_id in MODELS]
 
 
 def load(model_id: str) -> ComplexityResult:
-    """Everything the panels need for one model, computed from the cached sweep."""
+    """Everything the panels need for one model, computed from the cached sweep.
+
+    Parameters
+    ----------
+    model_id : str
+        "textbook" or "iML1515".
+
+    Returns
+    -------
+    ComplexityResult
+        The figure's data for one model, read from the data folder.
+    """
     data = np.load(paths.data(f"complexity_{model_id}.npz"))
     n_internal, n_essential = int(data["N"]), int(data["E"])
     threshold_index = data["nstar_fba"]
@@ -100,7 +118,18 @@ def load(model_id: str) -> ComplexityResult:
 
 
 def report(result: ComplexityResult) -> str:
-    """phi*, the Beta(E, 1) null, KS p, susceptibility peaks and the mean-field phi_c."""
+    """phi*, the Beta(E, 1) null, KS p, susceptibility peaks and the mean-field phi_c.
+
+    Parameters
+    ----------
+    result : ComplexityResult
+        Output of `load`.
+
+    Returns
+    -------
+    str
+        Multi-line text that `main` prints.
+    """
     threshold = result.complexity_threshold
     return (f"{result.model_id}: {result.n_reps} reps, \n\tphi* = {threshold.mean():.4f} +/- "
             f"{threshold.std(ddof=1):.4f} (SD) \n\tnull Beta(E={result.n_essential},1) = "
@@ -116,13 +145,35 @@ def _fmt(x: float | None) -> str:
 
 
 def susceptibility(result: ComplexityResult) -> tuple[np.ndarray, np.ndarray]:
-    """FBA and null susceptibilities chi = P (1 - P) on the panel grid."""
+    """FBA and null susceptibilities chi = P (1 - P) on the panel grid.
+
+    Parameters
+    ----------
+    result : ComplexityResult
+        Output of `load`.
+
+    Returns
+    -------
+    chi_fba, chi_null : numpy.ndarray
+        Susceptibilities on the panel grid, each shape (n_grid,).
+    """
     null = result.p_grow_null
     return result.p_grow * (1 - result.p_grow), null * (1 - null)
 
 
 def susceptibility_peaks(result: ComplexityResult) -> tuple[float, float]:
-    """phi at the maximum of the FBA and of the null susceptibility."""
+    """phi at the maximum of the FBA and of the null susceptibility.
+
+    Parameters
+    ----------
+    result : ComplexityResult
+        Output of `load`.
+
+    Returns
+    -------
+    phi_fba, phi_null : float
+        Grid points of the two maxima.
+    """
     chi_fba, chi_null = susceptibility(result)
     grid = result.complexity_grid
     return grid[chi_fba.argmax()], grid[chi_null.argmax()]
@@ -131,7 +182,17 @@ def susceptibility_peaks(result: ComplexityResult) -> tuple[float, float]:
 # ---------------------------------------------------------------- panels
 # legend: True = inside the panel at `loc`, "below" = under the axes (paper layout), False = none
 def panel_pgrow(ax: Axes, result: ComplexityResult, legend: bool | str = True) -> None:
-    """(a) P_grow with its Wilson band, the null phi^E and mean-field S^k."""
+    """(a) P_grow with its Wilson band, the null phi^E and mean-field S^k.
+
+    Parameters
+    ----------
+    ax : matplotlib.axes.Axes
+        Panel to draw into.
+    result : ComplexityResult
+        Output of `load`.
+    legend : bool or "below", default True
+        True: a legend inside the panel; "below": under it; False: no legend.
+    """
     grid = result.complexity_grid
     low, high = result.p_grow_ci
     ax.fill_between(grid, low, high, color=style.C["fba"], alpha=style.C["ci_alpha"], lw=0,
@@ -147,7 +208,17 @@ def panel_pgrow(ax: Axes, result: ComplexityResult, legend: bool | str = True) -
 
 
 def panel_thresholds(ax: Axes, result: ComplexityResult, legend: bool | str = True) -> None:
-    """(b) histogram of phi*_i against the Beta(E, 1) density."""
+    """(b) histogram of phi*_i against the Beta(E, 1) density.
+
+    Parameters
+    ----------
+    ax : matplotlib.axes.Axes
+        Panel to draw into.
+    result : ComplexityResult
+        Output of `load`.
+    legend : bool or "below", default True
+        True: a legend inside the panel; "below": under it; False: no legend.
+    """
     bins = np.linspace(*result.xlim, HIST_BINS[result.model_id])
     ax.hist(result.complexity_threshold, bins, density=True, color=style.C["fba"], alpha=.6,
             label=r"FBA $\phi^*_i$")
@@ -160,7 +231,17 @@ def panel_thresholds(ax: Axes, result: ComplexityResult, legend: bool | str = Tr
 
 
 def panel_susceptibility(ax: Axes, result: ComplexityResult, legend: bool | str = True) -> None:
-    """(c) FBA and null susceptibilities."""
+    """(c) FBA and null susceptibilities.
+
+    Parameters
+    ----------
+    ax : matplotlib.axes.Axes
+        Panel to draw into.
+    result : ComplexityResult
+        Output of `load`.
+    legend : bool or "below", default True
+        True: a legend inside the panel; "below": under it; False: no legend.
+    """
     chi_fba, chi_null = susceptibility(result)
     ax.plot(result.complexity_grid, chi_null, **style.C["null"], label=r"null: $\phi^E(1-\phi^E)$")
     ax.plot(result.complexity_grid, chi_fba, color=style.C["fba"], label=r"FBA: $P(1-P)$")
@@ -170,7 +251,17 @@ def panel_susceptibility(ax: Axes, result: ComplexityResult, legend: bool | str 
 
 
 def panel_ratio(ax: Axes, result: ComplexityResult, legend: bool | str = True) -> None:
-    """(d) null_ratio R = P_grow / phi^E (0 where P_grow = 0)."""
+    """(d) null_ratio R = P_grow / phi^E (0 where P_grow = 0).
+
+    Parameters
+    ----------
+    ax : matplotlib.axes.Axes
+        Panel to draw into.
+    result : ComplexityResult
+        Output of `load`.
+    legend : bool or "below", default True
+        True: a legend inside the panel; "below": under it; False: no legend.
+    """
     with np.errstate(divide="ignore", invalid="ignore"):
         null_ratio = np.where(result.p_grow > 0, result.p_grow / result.p_grow_null, 0)
     ax.plot(result.complexity_grid, null_ratio, color=style.C["fba"],
@@ -189,6 +280,22 @@ def plot(axes, models: list[str] = MODELS, panels=PANELS,
 
     legend="below": one legend under each column (bottom row's handles; the rows
     share line meanings). legend=True: a legend inside every panel.
+
+    Parameters
+    ----------
+    axes : array of matplotlib.axes.Axes
+        Axes to draw into, laid out as `make` does.
+    models : list of str, default MODELS
+        Model ids, one row each.
+    panels : list of callable, default PANELS
+        Panel functions, one column each.
+    legend : bool or "below", default 'below'
+        True: a legend inside the panel; "below": under it; False: no legend.
+
+    Returns
+    -------
+    list[ComplexityResult]
+        The results drawn.
     """
     results = []
     last = len(models) - 1
@@ -202,7 +309,18 @@ def plot(axes, models: list[str] = MODELS, panels=PANELS,
 
 
 def make(target: str = "paper") -> Figure:
-    """The full figure, with panel letters and the model name as a row header."""
+    """The full figure, with panel letters and the model name as a row header.
+
+    Parameters
+    ----------
+    target : str, default 'paper'
+        Style target for `style.use` and `style.size` ("paper").
+
+    Returns
+    -------
+    Figure
+        The figure, not yet saved (see `main`).
+    """
     style.use(target)
     fig, axes = plt.subplots(2, 4, figsize=style.size("paper_full", aspect=0.66),
                              layout="constrained")
@@ -216,7 +334,13 @@ def make(target: str = "paper") -> Figure:
 
 
 def summary() -> dict[str, float | int | None]:
-    """FBA phi*, Beta(E, 1) null, KS p, mean-field phi_c and Delta, per model."""
+    """FBA phi*, Beta(E, 1) null, KS p, mean-field phi_c and Delta, per model.
+
+    Returns
+    -------
+    dict[str, float | int | None]
+        Caption numbers, keyed as in values.json without the figure prefix.
+    """
     out = {}
     for model_id in MODELS:
         result, slug = load(model_id), style.MODEL_SLUG[model_id]

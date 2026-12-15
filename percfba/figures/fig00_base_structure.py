@@ -66,11 +66,29 @@ class BaseNetwork:
 
 
 def inputs() -> list[Path]:
+    """Data files the figure reads.
+
+    Returns
+    -------
+    list[Path]
+        Data files the figure reads; `paths.data` raises if one is missing.
+    """
     return [paths.data(f"random_structure_{model_id}.npz") for model_id in MODELS]
 
 
 def load(model_id: str) -> BaseNetwork:
-    """The real-network layout of one model ("textbook" or "iML1515")."""
+    """The real-network layout of one model ("textbook" or "iML1515").
+
+    Parameters
+    ----------
+    model_id : str
+        "textbook" or "iML1515".
+
+    Returns
+    -------
+    BaseNetwork
+        The figure's data for one model, read from the data folder.
+    """
     data = np.load(paths.data(f"random_structure_{model_id}.npz"))
     names, is_reaction = data["nodes"].astype(str), data["is_reaction"].astype(bool)
     return BaseNetwork(model_id=model_id, names=names, position=data["real_pos"],
@@ -80,7 +98,18 @@ def load(model_id: str) -> BaseNetwork:
 
 
 def report(network: BaseNetwork) -> str:
-    """Node and edge counts by class (the caption numbers)."""
+    """Node and edge counts by class (the caption numbers).
+
+    Parameters
+    ----------
+    network : BaseNetwork
+        Output of `load`.
+
+    Returns
+    -------
+    str
+        Multi-line text that `main` prints.
+    """
     counts = ", ".join(f"{name} {int(mask.sum()):,}" for name, mask in network.classes.items())
     return (f"{network.model_id}: {len(network.names):,} nodes, {len(network.edges):,} edges | "
             f"{counts} | max degree {int(network.degree.max())}")
@@ -88,6 +117,13 @@ def report(network: BaseNetwork) -> str:
 
 # ---------------------------------------------------------------- panels
 def class_handles() -> list[Line2D]:
+    """Legend entries for the node classes.
+
+    Returns
+    -------
+    list[Line2D]
+        Legend handles.
+    """
     dot = dict(ls="", marker="o", ms=4.5, mec="none")
     return [Line2D([], [], mfc=METABOLITE_COLOR, label="metabolite", **dot),
             Line2D([], [], mfc=REACTION_COLOR, label="internal reaction", **dot),
@@ -97,7 +133,15 @@ def class_handles() -> list[Line2D]:
 
 
 def panel_network(ax: Axes, network: BaseNetwork) -> None:
-    """All nodes and edges of one model; node area = minimum + scale * log(1 + degree)."""
+    """All nodes and edges of one model; node area = minimum + scale * log(1 + degree).
+
+    Parameters
+    ----------
+    ax : matplotlib.axes.Axes
+        Panel to draw into.
+    network : BaseNetwork
+        Output of `load`.
+    """
     min_area, area_scale, edge_alpha, edge_width, star_area = DRAW[network.model_id]
     ax.add_collection(LineCollection(network.position[network.edges], colors="0.4",
                                      alpha=edge_alpha, linewidths=edge_width, zorder=1,
@@ -125,7 +169,18 @@ def _frame(ax: Axes, network: BaseNetwork) -> None:
 
 
 def plot(axes) -> list[BaseNetwork]:
-    """One model per axes (core, iML1515); returns the loaded networks."""
+    """One model per axes (core, iML1515); returns the loaded networks.
+
+    Parameters
+    ----------
+    axes : array of matplotlib.axes.Axes
+        Axes to draw into, laid out as `make` does.
+
+    Returns
+    -------
+    list[BaseNetwork]
+        The results drawn.
+    """
     networks = [load(model_id) for model_id in MODELS]
     for ax, network in zip(axes, networks):
         panel_network(ax, network)
@@ -133,7 +188,18 @@ def plot(axes) -> list[BaseNetwork]:
 
 
 def make(target: str = "paper") -> Figure:
-    """Both networks side by side, model names as headers, one legend underneath."""
+    """Both networks side by side, model names as headers, one legend underneath.
+
+    Parameters
+    ----------
+    target : str, default 'paper'
+        Style target for `style.use` and `style.size` ("paper").
+
+    Returns
+    -------
+    Figure
+        The figure, not yet saved (see `main`).
+    """
     style.use(target)
     fig, axes = plt.subplots(1, 2, figsize=style.size("paper_full", aspect=0.5),
                              layout="constrained")
@@ -149,7 +215,13 @@ def make(target: str = "paper") -> Figure:
 
 def summary() -> dict[str, int]:
     """Node counts by class, per model (total nodes and edges are network.n_nodes/n_edges:
-    repeating them here would rename those macros)."""
+    repeating them here would rename those macros).
+
+    Returns
+    -------
+    dict[str, int]
+        Caption numbers, keyed as in values.json without the figure prefix.
+    """
     out = {}
     for model_id in MODELS:
         network, slug = load(model_id), style.MODEL_SLUG[model_id]

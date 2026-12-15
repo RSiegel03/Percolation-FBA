@@ -62,9 +62,15 @@ class EnsembleOutcomes:
     def pct_missing_few(self) -> tuple[float | None, float | None]:
         """U10: percent of failing seeds that miss only 1-2 precursors.
 
-        Returns (strict, paths): `strict` over every seed that fails under strict Sv = 0
+        `strict` is over every seed that fails under strict Sv = 0
         (outcome 1 or 2), counted with missing_sv0; `paths` over the seeds with a missing
-        path (outcome 2), counted with missing_paths. None where no seed fails that way."""
+        path (outcome 2), counted with missing_paths. None where no seed fails that way.
+
+        Returns
+        -------
+        strict, paths : float or None
+            Percentages (0-100), None where no seed fails that way.
+        """
         # failing seeds of each kind, and whether each misses 1 or 2 precursors
         strict_fails, path_fails = self.outcome > 0, self.outcome == 2
         few_strict = (self.missing_sv0 >= 1) & (self.missing_sv0 <= 2)
@@ -76,16 +82,40 @@ class EnsembleOutcomes:
         return strict, paths
 
     def missing(self, kind: str) -> np.ndarray:
-        """missing_sv0 (kind="sv0") or missing_paths (kind="paths")."""
+        """missing_sv0 (kind="sv0") or missing_paths (kind="paths").
+
+        Parameters
+        ----------
+        kind : str
+            "sv0" (strict steady state) or "paths" (production paths only).
+
+        Returns
+        -------
+        numpy.ndarray
+            Missing precursors per seed, int, shape (n_seeds,).
+        """
         return {"sv0": self.missing_sv0, "paths": self.missing_paths}[kind]
 
 
 def inputs() -> list[Path]:
+    """Data files the figure reads.
+
+    Returns
+    -------
+    list[Path]
+        Data files the figure reads; `paths.data` raises if one is missing.
+    """
     return [paths.data("random_ensemble_1000.npz")]
 
 
 def load() -> tuple[int, dict[str, EnsembleOutcomes]]:
-    """(number of seeds, {model id: EnsembleOutcomes})."""
+    """(number of seeds, {model id: EnsembleOutcomes}).
+
+    Returns
+    -------
+    tuple[int, dict[str, EnsembleOutcomes]]
+        The figure's data for one model, read from the data folder.
+    """
     data = np.load(paths.data("random_ensemble_1000.npz"))
     results = {}
     for model_id in MODELS:
@@ -98,7 +128,20 @@ def load() -> tuple[int, dict[str, EnsembleOutcomes]]:
 
 
 def report(n_seeds: int, results: dict[str, EnsembleOutcomes]) -> str:
-    """Outcome counts and, for failing seeds, mean missing precursors, per model."""
+    """Outcome counts and, for failing seeds, mean missing precursors, per model.
+
+    Parameters
+    ----------
+    n_seeds : int
+        Randomized networks per model.
+    results : dict[str, EnsembleOutcomes]
+        Output of `load`: one entry per model.
+
+    Returns
+    -------
+    str
+        Multi-line text that `main` prints.
+    """
     lines = []
     for model_id in MODELS:
         result = results[model_id]
@@ -121,7 +164,19 @@ def report(n_seeds: int, results: dict[str, EnsembleOutcomes]) -> str:
 # ---------------------------------------------------------------- panels
 def panel_outcomes(ax: Axes, n_seeds: int, results: dict[str, EnsembleOutcomes],
                    legend: bool | str = True) -> None:
-    """(a) stacked percent of seeds per outcome, one bar per model."""
+    """(a) stacked percent of seeds per outcome, one bar per model.
+
+    Parameters
+    ----------
+    ax : matplotlib.axes.Axes
+        Panel to draw into.
+    n_seeds : int
+        Randomized networks per model.
+    results : dict[str, EnsembleOutcomes]
+        Output of `load`: one entry per model.
+    legend : bool or "below", default True
+        True: a legend inside the panel; "below": under it; False: no legend.
+    """
     x = np.arange(len(MODELS))
     bottom = np.zeros(len(MODELS))
     for category in range(3):
@@ -143,7 +198,19 @@ def panel_outcomes(ax: Axes, n_seeds: int, results: dict[str, EnsembleOutcomes],
 
 def panel_missing(ax: Axes, result: EnsembleOutcomes, model_id: str = "iML1515",
                   legend: bool | str = True) -> None:
-    """(b) histogram of missing precursors per seed, strict Sv = 0 and drains open."""
+    """(b) histogram of missing precursors per seed, strict Sv = 0 and drains open.
+
+    Parameters
+    ----------
+    ax : matplotlib.axes.Axes
+        Panel to draw into.
+    result : EnsembleOutcomes
+        Output of `load`.
+    model_id : str, default 'iML1515'
+        "textbook" or "iML1515".
+    legend : bool or "below", default True
+        True: a legend inside the panel; "below": under it; False: no legend.
+    """
     n_missing = np.arange(0, max(int(result.missing_sv0.max()), 3) + 1)
     width = 0.4
     top = max((result.missing(kind) == k).sum() for kind in ("paths", "sv0") for k in n_missing)
@@ -165,7 +232,20 @@ def panel_missing(ax: Axes, result: EnsembleOutcomes, model_id: str = "iML1515",
 
 
 def plot(axes, legend: bool | str = "below") -> tuple[int, dict[str, EnsembleOutcomes]]:
-    """Draw (a) and (b) into two axes. Returns load()'s result."""
+    """Draw (a) and (b) into two axes. Returns load()'s result.
+
+    Parameters
+    ----------
+    axes : array of matplotlib.axes.Axes
+        Axes to draw into, laid out as `make` does.
+    legend : bool or "below", default 'below'
+        True: a legend inside the panel; "below": under it; False: no legend.
+
+    Returns
+    -------
+    tuple[int, dict[str, EnsembleOutcomes]]
+        The results drawn.
+    """
     n_seeds, results = load()
     panel_outcomes(axes[0], n_seeds, results, legend=legend)
     panel_missing(axes[1], results["iML1515"], legend=legend)
@@ -173,7 +253,18 @@ def plot(axes, legend: bool | str = "below") -> tuple[int, dict[str, EnsembleOut
 
 
 def make(target: str = "paper") -> Figure:
-    """The full figure, with panel letters."""
+    """The full figure, with panel letters.
+
+    Parameters
+    ----------
+    target : str, default 'paper'
+        Style target for `style.use` and `style.size` ("paper").
+
+    Returns
+    -------
+    Figure
+        The figure, not yet saved (see `main`).
+    """
     style.use(target)
     fig, axes = plt.subplots(1, 2, figsize=style.size("paper_full", aspect=0.40),
                              layout="constrained", width_ratios=[1, 1.35])
@@ -183,7 +274,13 @@ def make(target: str = "paper") -> Figure:
 
 
 def summary() -> dict[str, float | int | None]:
-    """Outcome counts, missing-precursor means and U10 shares of the 1000-seed ensemble, per model."""
+    """Outcome counts, missing-precursor means and U10 shares of the 1000-seed ensemble, per model.
+
+    Returns
+    -------
+    dict[str, float | int | None]
+        Caption numbers, keyed as in values.json without the figure prefix.
+    """
     n_seeds, results = load()
     out = {"n": n_seeds}
     for model_id in MODELS:

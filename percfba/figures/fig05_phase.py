@@ -44,7 +44,13 @@ class PhaseGrid:
     p_grow_meanfield: np.ndarray
 
     def growth_onset(self) -> tuple[float, float]:
-        """Smallest f and smallest phi at which FBA P_grow > 0 (NaN if nothing grows)."""
+        """Smallest f and smallest phi at which FBA P_grow > 0 (NaN if nothing grows).
+
+        Returns
+        -------
+        f_min, phi_min : float
+            Smallest grid f and phi with P_grow > 0.
+        """
         grows = self.p_grow > 0
         if not grows.any():
             return np.nan, np.nan
@@ -53,11 +59,38 @@ class PhaseGrid:
 
 
 def inputs(rows: list[tuple[str, str, str]] = ROWS) -> list[Path]:
+    """Data files the figure reads.
+
+    Parameters
+    ----------
+    rows : list of tuple of str, default ROWS
+        Phase grids, one row each: (values key, model id, data file name).
+
+    Returns
+    -------
+    list[Path]
+        Data files the figure reads; `paths.data` raises if one is missing.
+    """
     return [paths.data(file_name) for _, _, file_name in rows]
 
 
 def load(key: str, model_id: str, file_name: str) -> PhaseGrid:
-    """One row of ROWS / ROWS_FULL as a PhaseGrid."""
+    """One row of ROWS / ROWS_FULL as a PhaseGrid.
+
+    Parameters
+    ----------
+    key : str
+        Values key of the row, e.g. "core" or "iml_zoom".
+    model_id : str
+        "textbook" or "iML1515".
+    file_name : str
+        joint_<model>.npz file in the data folder.
+
+    Returns
+    -------
+    PhaseGrid
+        The figure's data for one model, read from the data folder.
+    """
     data = np.load(paths.data(file_name))
     return PhaseGrid(key=key, model_id=model_id, richness_grid=data["f_vals"],
                      complexity_grid=data["phi_vals"], p_grow=data["viable"],
@@ -65,7 +98,18 @@ def load(key: str, model_id: str, file_name: str) -> PhaseGrid:
 
 
 def report(result: PhaseGrid) -> str:
-    """Grid ranges, growth onset, P_grow(1, 1) and the range of S^k."""
+    """Grid ranges, growth onset, P_grow(1, 1) and the range of S^k.
+
+    Parameters
+    ----------
+    result : PhaseGrid
+        Output of `load`.
+
+    Returns
+    -------
+    str
+        Multi-line text that `main` prints.
+    """
     f, phi = result.richness_grid, result.complexity_grid
     f_min, phi_min = result.growth_onset()
     return (f"{result.key}: grid {len(f)} f x {len(phi)} phi, f in [{f[0]:.2f}, {f[-1]:.2f}], "
@@ -77,7 +121,22 @@ def report(result: PhaseGrid) -> str:
 
 # ---------------------------------------------------------------- panel
 def panel_map(ax: Axes, result: PhaseGrid, field: str = "p_grow") -> QuadMesh:
-    """One phase map of `field` ("p_grow" or "p_grow_meanfield"). Returns the mesh."""
+    """One phase map of `field` ("p_grow" or "p_grow_meanfield"). Returns the mesh.
+
+    Parameters
+    ----------
+    ax : matplotlib.axes.Axes
+        Panel to draw into.
+    result : PhaseGrid
+        Output of `load`.
+    field : str, default 'p_grow'
+        "p_grow" (FBA) or "p_grow_meanfield" (mean-field S^k).
+
+    Returns
+    -------
+    QuadMesh
+        The heat map, for the colorbar.
+    """
     norm = style.pgrow_norm()
     values = np.clip(getattr(result, field), norm.vmin, norm.vmax)  # log scale would mask zeros
     mesh = ax.pcolormesh(result.complexity_grid, result.richness_grid, values, shading="nearest",
@@ -87,7 +146,20 @@ def panel_map(ax: Axes, result: PhaseGrid, field: str = "p_grow") -> QuadMesh:
 
 
 def plot(axes, rows: list[tuple[str, str, str]] = ROWS) -> tuple[list[PhaseGrid], QuadMesh]:
-    """Rows = phase grids, columns = COLUMNS. Returns the results and the last mesh."""
+    """Rows = phase grids, columns = COLUMNS. Returns the results and the last mesh.
+
+    Parameters
+    ----------
+    axes : array of matplotlib.axes.Axes
+        Axes to draw into, laid out as `make` does.
+    rows : list of tuple of str, default ROWS
+        Phase grids, one row each: (values key, model id, data file name).
+
+    Returns
+    -------
+    tuple[list[PhaseGrid], QuadMesh]
+        The results drawn.
+    """
     results = []
     for row, spec in enumerate(rows):
         result = load(*spec)
@@ -98,7 +170,20 @@ def plot(axes, rows: list[tuple[str, str, str]] = ROWS) -> tuple[list[PhaseGrid]
 
 
 def make(target: str = "paper", rows: list[tuple[str, str, str]] = ROWS) -> Figure:
-    """The full figure, with panel headers, panel letters and one colorbar."""
+    """The full figure, with panel headers, panel letters and one colorbar.
+
+    Parameters
+    ----------
+    target : str, default 'paper'
+        Style target for `style.use` and `style.size` ("paper").
+    rows : list of tuple of str, default ROWS
+        Phase grids, one row each: (values key, model id, data file name).
+
+    Returns
+    -------
+    Figure
+        The figure, not yet saved (see `main`).
+    """
     style.use(target)
     fig, axes = plt.subplots(len(rows), 2,
                              figsize=style.size("paper_full", aspect=0.36 * len(rows)),
@@ -117,7 +202,18 @@ def make(target: str = "paper", rows: list[tuple[str, str, str]] = ROWS) -> Figu
 
 
 def summary(rows: list[tuple[str, str, str]] = ROWS) -> dict[str, float]:
-    """Smallest f and phi with FBA P_grow > 0, P_grow(1, 1) and max mean-field S^k, per row."""
+    """Smallest f and phi with FBA P_grow > 0, P_grow(1, 1) and max mean-field S^k, per row.
+
+    Parameters
+    ----------
+    rows : list of tuple of str, default ROWS
+        Phase grids, one row each: (values key, model id, data file name).
+
+    Returns
+    -------
+    dict[str, float]
+        Caption numbers, keyed as in values.json without the figure prefix.
+    """
     out = {}
     for spec in rows:
         result = load(*spec)
@@ -132,7 +228,13 @@ def summary(rows: list[tuple[str, str, str]] = ROWS) -> dict[str, float]:
 def main(argv: list[str] | None = None) -> None:
     """Render the paper figure and save it through style.save_fig.
 
-    --full adds the full-range iML1515 row (a draft for comparison, not in the paper)."""
+    --full adds the full-range iML1515 row (a draft for comparison, not in the paper).
+
+    Parameters
+    ----------
+    argv : list of str | None, default None
+        Command-line arguments; defaults to sys.argv[1:].
+    """
     full = "--full" in (sys.argv[1:] if argv is None else argv)
     rows = ROWS_FULL if full else ROWS
     fig = make("paper", rows)

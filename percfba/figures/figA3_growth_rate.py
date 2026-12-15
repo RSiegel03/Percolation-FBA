@@ -70,12 +70,24 @@ class GrowthRateSweep:
     critical_points: np.ndarray | None
 
     def first_viable(self) -> int:
-        """Index of the first grid point with a viable replicate (line sweeps)."""
+        """Index of the first grid point with a viable replicate (line sweeps).
+
+        Returns
+        -------
+        int
+            Grid index.
+        """
         return int(np.flatnonzero(self.n_viable > 0)[0])
 
 
 def inputs() -> list[Path]:
-    """Every data file the figure reads that exists (missing ones give a placeholder panel)."""
+    """Every data file the figure reads that exists (missing ones give a placeholder panel).
+
+    Returns
+    -------
+    list[Path]
+        Data files the figure reads; `paths.data` raises if one is missing.
+    """
     out = []
     for name in list(FILES.values()) + [spec[0] for spec in THRESHOLD_FILES.values()]:
         try:
@@ -86,7 +98,20 @@ def inputs() -> list[Path]:
 
 
 def load_critical_points(sweep: str, model_id: str) -> np.ndarray:
-    """Per-replicate FBA critical points phi*_i or f*_i (fraction kept / supplied)."""
+    """Per-replicate FBA critical points phi*_i or f*_i (fraction kept / supplied).
+
+    Parameters
+    ----------
+    sweep : str
+        "complexity", "richness" or "joint".
+    model_id : str
+        "textbook" or "iML1515".
+
+    Returns
+    -------
+    numpy.ndarray
+        phi*_i or f*_i in [0, 1], shape (n_reps,).
+    """
     name, threshold_key, size_key = THRESHOLD_FILES[(sweep, model_id)]
     data = np.load(paths.data(name))
     return data[threshold_key] / int(data[size_key])
@@ -98,7 +123,20 @@ def _sem(growth_rate_sd: np.ndarray, n_viable: np.ndarray) -> np.ndarray:
 
 
 def load(sweep: str, model_id: str) -> GrowthRateSweep | None:
-    """One sweep ("complexity", "richness" or "joint"); None if its file is not computed."""
+    """One sweep ("complexity", "richness" or "joint"); None if its file is not computed.
+
+    Parameters
+    ----------
+    sweep : str
+        "complexity", "richness" or "joint".
+    model_id : str
+        "textbook" or "iML1515".
+
+    Returns
+    -------
+    GrowthRateSweep or None
+        The figure's data for one model, read from the data folder.
+    """
     try:
         data = np.load(paths.data(FILES[(sweep, model_id)]))
     except FileNotFoundError:
@@ -114,7 +152,18 @@ def load(sweep: str, model_id: str) -> GrowthRateSweep | None:
 
 
 def report(result: GrowthRateSweep) -> str:
-    """Joint: mu-bar range and viable cells. Line sweeps: critical point and first viable x."""
+    """Joint: mu-bar range and viable cells. Line sweeps: critical point and first viable x.
+
+    Parameters
+    ----------
+    result : GrowthRateSweep
+        Output of `load`.
+
+    Returns
+    -------
+    str
+        Multi-line text that `main` prints.
+    """
     if result.sweep == "joint":
         return (f"{result.model_id} joint: {result.n_reps} reps, grid {len(result.richness_grid)} f x "
                 f"{len(result.grid)} phi; mu-bar in [{np.nanmin(result.mean_growth_rate):.3f}, "
@@ -137,7 +186,21 @@ def _missing(ax: Axes, sweep: str, model_id: str) -> None:
 
 def panel_line(ax: Axes, result: GrowthRateSweep | None, sweep: str, model_id: str,
                legend: bool = True) -> None:
-    """(a, b) mu-bar +/- SEM against phi (complexity) or f (richness), FBA critical point."""
+    """(a, b) mu-bar +/- SEM against phi (complexity) or f (richness), FBA critical point.
+
+    Parameters
+    ----------
+    ax : matplotlib.axes.Axes
+        Panel to draw into.
+    result : GrowthRateSweep or None
+        Output of `load`.
+    sweep : str
+        "complexity", "richness" or "joint".
+    model_id : str
+        "textbook" or "iML1515".
+    legend : bool, default True
+        Draw a legend inside the panel.
+    """
     xlabel, xlim = ((style.LABEL["phi"], XLIM_COMPLEXITY[model_id]) if sweep == "complexity"
                     else (style.LABEL["f"], (0, 1)))
     ax.set(xlim=xlim, ylim=(-0.02, 1.08), xlabel=xlabel)
@@ -164,7 +227,22 @@ def panel_line(ax: Axes, result: GrowthRateSweep | None, sweep: str, model_id: s
 
 
 def panel_map(ax: Axes, result: GrowthRateSweep | None, model_id: str) -> QuadMesh | None:
-    """(c) mu-bar on the joint (phi, f) grid; cells with no viable replicate count as 0."""
+    """(c) mu-bar on the joint (phi, f) grid; cells with no viable replicate count as 0.
+
+    Parameters
+    ----------
+    ax : matplotlib.axes.Axes
+        Panel to draw into.
+    result : GrowthRateSweep or None
+        Output of `load`.
+    model_id : str
+        "textbook" or "iML1515".
+
+    Returns
+    -------
+    QuadMesh or None
+        The heat map, for the colorbar.
+    """
     ax.set(xlabel=style.LABEL["phi"], ylabel=style.LABEL["f"])
     if result is None:
         _missing(ax, "joint", model_id)
@@ -176,7 +254,20 @@ def panel_map(ax: Axes, result: GrowthRateSweep | None, model_id: str) -> QuadMe
 
 
 def plot(axes, legend: bool = False) -> list[GrowthRateSweep | None]:
-    """Rows = models, columns = SWEEPS. Returns the loaded sweeps (None = not computed)."""
+    """Rows = models, columns = SWEEPS. Returns the loaded sweeps (None = not computed).
+
+    Parameters
+    ----------
+    axes : array of matplotlib.axes.Axes
+        Axes to draw into, laid out as `make` does.
+    legend : bool, default False
+        Draw a legend inside the panel.
+
+    Returns
+    -------
+    list[GrowthRateSweep | None]
+        The results drawn.
+    """
     results = []
     for row, model_id in enumerate(MODELS):
         for col, sweep in enumerate(SWEEPS):
@@ -192,7 +283,18 @@ def plot(axes, legend: bool = False) -> list[GrowthRateSweep | None]:
 
 
 def make(target: str = "paper") -> Figure:
-    """The full figure, with row headers, legends under the line columns and one colorbar."""
+    """The full figure, with row headers, legends under the line columns and one colorbar.
+
+    Parameters
+    ----------
+    target : str, default 'paper'
+        Style target for `style.use` and `style.size` ("paper").
+
+    Returns
+    -------
+    Figure
+        The figure, not yet saved (see `main`).
+    """
     style.use(target)
     fig, axes = plt.subplots(2, 3, figsize=style.size("paper_full", aspect=0.62),
                              layout="constrained")
@@ -213,7 +315,13 @@ def make(target: str = "paper") -> Figure:
 
 
 def summary() -> dict[str, float]:
-    """First viable x and mu-bar there (complexity, richness); mu-bar range (joint), per model."""
+    """First viable x and mu-bar there (complexity, richness); mu-bar range (joint), per model.
+
+    Returns
+    -------
+    dict[str, float]
+        Caption numbers, keyed as in values.json without the figure prefix.
+    """
     out = {}
     for model_id in MODELS:
         slug = style.MODEL_SLUG[model_id]

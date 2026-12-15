@@ -61,16 +61,47 @@ class ZipfFit:
 
 
 def inputs() -> list[Path]:
+    """Data files the figure reads.
+
+    Returns
+    -------
+    list[Path]
+        Data files the figure reads; `paths.data` raises if one is missing.
+    """
     return [paths.data(f"meanfield_inputs_{model_id}.npz") for model_id in MODELS]
 
 
 def mean_of(pmf: np.ndarray) -> float:
-    """Mean of a pmf indexed by K = 0, 1, ..."""
+    """Mean of a pmf indexed by K = 0, 1, ...
+
+    Parameters
+    ----------
+    pmf : numpy.ndarray
+        pmf indexed by K = 0, 1, ...
+
+    Returns
+    -------
+    float
+        sum_K K * pmf[K].
+    """
     return float(np.dot(np.arange(len(pmf)), pmf))
 
 
 def ks_distance(pmf_a: np.ndarray, pmf_b: np.ndarray) -> float:
-    """Largest absolute difference between the CDFs of two pmfs (zero-padded to one length)."""
+    """Largest absolute difference between the CDFs of two pmfs (zero-padded to one length).
+
+    Parameters
+    ----------
+    pmf_a : numpy.ndarray
+        pmf indexed by K = 0, 1, ...
+    pmf_b : numpy.ndarray
+        pmf indexed by K = 0, 1, ...
+
+    Returns
+    -------
+    float
+        max_K |CDF_a(K) - CDF_b(K)|, in [0, 1].
+    """
     length = max(len(pmf_a), len(pmf_b))
     cdf_a = np.cumsum(np.pad(pmf_a, (0, length - len(pmf_a))))
     cdf_b = np.cumsum(np.pad(pmf_b, (0, length - len(pmf_b))))
@@ -78,7 +109,18 @@ def ks_distance(pmf_a: np.ndarray, pmf_b: np.ndarray) -> float:
 
 
 def load(model_id: str) -> ZipfFit:
-    """The fit from the cache and the three S(phi) curves, for one model."""
+    """The fit from the cache and the three S(phi) curves, for one model.
+
+    Parameters
+    ----------
+    model_id : str
+        "textbook" or "iML1515".
+
+    Returns
+    -------
+    ZipfFit
+        The figure's data for one model, read from the data folder.
+    """
     data = np.load(paths.data(f"meanfield_inputs_{model_id}.npz"))
     alpha, n, p0 = float(data["zipf_alpha"]), int(data["zipf_n"]), float(data["zipf_p0"])
     producer_pmf = pmf_from_degrees(data["prod_all"])
@@ -97,7 +139,18 @@ def load(model_id: str) -> ZipfFit:
 
 
 def report(result: ZipfFit) -> str:
-    """Fit, KS distance, S(phi) errors and the cutoff sensitivity table."""
+    """Fit, KS distance, S(phi) errors and the cutoff sensitivity table.
+
+    Parameters
+    ----------
+    result : ZipfFit
+        Output of `load`.
+
+    Returns
+    -------
+    str
+        Multi-line text that `main` prints.
+    """
     S_emp, S_fit, S_nop0 = result.S_empirical, result.S_fit, result.S_no_spike
     lines = [f"{result.model_id}: p0 = {result.zipf_p0:.3f}, n = {result.zipf_n}, "
              f"alpha = {result.zipf_alpha:.3f} +/- {result.zipf_alpha_se:.3f}; "
@@ -115,11 +168,25 @@ def report(result: ZipfFit) -> str:
 
 # ---------------------------------------------------------------- legends
 def pmf_handles() -> list[Line2D]:
+    """Legend entries for the pmf panel.
+
+    Returns
+    -------
+    list[Line2D]
+        Legend handles.
+    """
     return [Line2D([], [], **DATA_STYLE, label="data"),
             Line2D([], [], color=FIT_COLOR, label="Zipf fit")]
 
 
 def producible_handles() -> list[Line2D]:
+    """Legend entries for the S(phi) panel.
+
+    Returns
+    -------
+    list[Line2D]
+        Legend handles.
+    """
     return [Line2D([], [], color="black", label="empirical pmf"),
             Line2D([], [], color=FIT_COLOR, ls="--", label=r"Zipf fit with $p_0$"),
             Line2D([], [], color=NO_SPIKE_COLOR, ls=":", label=r"Zipf fit, $p_0 = 0$")]
@@ -127,7 +194,17 @@ def producible_handles() -> list[Line2D]:
 
 # ---------------------------------------------------------------- panels
 def panel_pmf(ax: Axes, result: ZipfFit, legend: bool | str = True) -> None:
-    """(a) empirical and fitted P(K) for K >= 1, log-log."""
+    """(a) empirical and fitted P(K) for K >= 1, log-log.
+
+    Parameters
+    ----------
+    ax : matplotlib.axes.Axes
+        Panel to draw into.
+    result : ZipfFit
+        Output of `load`.
+    legend : bool or "below", default True
+        True: a legend inside the panel; "below": under it; False: no legend.
+    """
     observed = np.flatnonzero(result.producer_pmf)
     observed = observed[observed > 0]                 # log axes: K = 0 is p0, given in the note
     ax.loglog(observed, result.producer_pmf[observed], **DATA_STYLE)
@@ -141,7 +218,17 @@ def panel_pmf(ax: Axes, result: ZipfFit, legend: bool | str = True) -> None:
 
 
 def panel_producible(ax: Axes, result: ZipfFit, legend: bool | str = True) -> None:
-    """(b) S(phi) with the empirical pmf, the fit and the fit without the p0 spike."""
+    """(b) S(phi) with the empirical pmf, the fit and the fit without the p0 spike.
+
+    Parameters
+    ----------
+    ax : matplotlib.axes.Axes
+        Panel to draw into.
+    result : ZipfFit
+        Output of `load`.
+    legend : bool or "below", default True
+        True: a legend inside the panel; "below": under it; False: no legend.
+    """
     ax.plot(COMPLEXITY_GRID, result.S_empirical, color="black")
     ax.plot(COMPLEXITY_GRID, result.S_fit, color=FIT_COLOR, ls="--")
     ax.plot(COMPLEXITY_GRID, result.S_no_spike, color=NO_SPIKE_COLOR, ls=":")
@@ -152,7 +239,22 @@ def panel_producible(ax: Axes, result: ZipfFit, legend: bool | str = True) -> No
 
 
 def plot(axes, models: list[str] = MODELS, legend: bool | str = "below") -> list[ZipfFit]:
-    """Rows = models into a (len(models), 2) axes array. Returns the results."""
+    """Rows = models into a (len(models), 2) axes array. Returns the results.
+
+    Parameters
+    ----------
+    axes : array of matplotlib.axes.Axes
+        Axes to draw into, laid out as `make` does.
+    models : list of str, default MODELS
+        Model ids, one row each.
+    legend : bool or "below", default 'below'
+        True: a legend inside the panel; "below": under it; False: no legend.
+
+    Returns
+    -------
+    list[ZipfFit]
+        The results drawn.
+    """
     results, last = [], len(models) - 1
     for row, model_id in enumerate(models):
         result = load(model_id)
@@ -164,7 +266,18 @@ def plot(axes, models: list[str] = MODELS, legend: bool | str = "below") -> list
 
 
 def make(target: str = "paper") -> Figure:
-    """The full figure, with panel letters and the model name as a row header."""
+    """The full figure, with panel letters and the model name as a row header.
+
+    Parameters
+    ----------
+    target : str, default 'paper'
+        Style target for `style.use` and `style.size` ("paper").
+
+    Returns
+    -------
+    Figure
+        The figure, not yet saved (see `main`).
+    """
     style.use(target)
     fig, axes = plt.subplots(2, 2, figsize=style.size("paper_full", aspect=0.62),
                              layout="constrained")
@@ -178,7 +291,13 @@ def make(target: str = "paper") -> Figure:
 
 
 def summary() -> dict[str, float | int]:
-    """Zipf producer fit, its KS distance and the S(phi) errors it causes, per model."""
+    """Zipf producer fit, its KS distance and the S(phi) errors it causes, per model.
+
+    Returns
+    -------
+    dict[str, float | int]
+        Caption numbers, keyed as in values.json without the figure prefix.
+    """
     out = {}
     for model_id in MODELS:
         result, slug = load(model_id), style.MODEL_SLUG[model_id]

@@ -55,17 +55,40 @@ class SyntheticCurves:
 
 
 def inputs() -> list:
-    """No cached files: the figure is computed from synthetic pmfs."""
+    """No cached files: the figure is computed from synthetic pmfs.
+
+    Returns
+    -------
+    list
+        Data files the figure reads; `paths.data` raises if one is missing.
+    """
     return []
 
 
 def zipf_producer_pmf(alpha: float) -> np.ndarray:
-    """Producer pmf Zipf(alpha, N_ZIPF), indexed by K = 0..N_ZIPF (P(K = 0) = 0)."""
+    """Producer pmf Zipf(alpha, N_ZIPF), indexed by K = 0..N_ZIPF (P(K = 0) = 0).
+
+    Parameters
+    ----------
+    alpha : float
+        Zipf exponent.
+
+    Returns
+    -------
+    numpy.ndarray
+        pmf, shape (N_ZIPF + 1,).
+    """
     return zipfian.pmf(np.arange(N_ZIPF + 1), alpha, N_ZIPF)
 
 
 def load() -> SyntheticCurves:
-    """Solve the mean-field fixed point for every curve and for the (phi, f) map."""
+    """Solve the mean-field fixed point for every curve and for the (phi, f) map.
+
+    Returns
+    -------
+    SyntheticCurves
+        The figure's data for one model, read from the data folder.
+    """
     curves = {}
     for alpha in ZIPF_ALPHAS:
         for supplied, _ in SUPPLY_STYLES:
@@ -79,7 +102,18 @@ def load() -> SyntheticCurves:
 
 
 def report(result: SyntheticCurves) -> str:
-    """Table of mean producers, S(1), S^k(1) and phi_c for every (alpha, f)."""
+    """Table of mean producers, S(1), S^k(1) and phi_c for every (alpha, f).
+
+    Parameters
+    ----------
+    result : SyntheticCurves
+        Output of `load`.
+
+    Returns
+    -------
+    str
+        Multi-line text that `main` prints.
+    """
     lines = [f"substrate pmf {SYNTHETIC_SUB_PMF.tolist()}, Zipf n = {N_ZIPF}, k = {N_PRECURSORS}",
              "  alpha     f   mean K   S(phi=1)   S^k(phi=1)   phi_c (steepest S)"]
     for (alpha, supplied), (S, phi_c) in result.curves.items():
@@ -92,16 +126,40 @@ def report(result: SyntheticCurves) -> str:
 
 # ---------------------------------------------------------------- legends
 def alpha_handles() -> list[Line2D]:
+    """Legend entries: one colour per Zipf exponent alpha.
+
+    Returns
+    -------
+    list[Line2D]
+        Legend handles.
+    """
     return [Line2D([], [], color=ALPHA_COLOR[a], label=rf"$\alpha$ = {a}") for a in ZIPF_ALPHAS]
 
 
 def supply_handles() -> list[Line2D]:
+    """Legend entries: one line style per supplied fraction f.
+
+    Returns
+    -------
+    list[Line2D]
+        Legend handles.
+    """
     return [Line2D([], [], color="0.25", ls=ls, label=f"$f$ = {f:.2f}") for f, ls in SUPPLY_STYLES]
 
 
 # ---------------------------------------------------------------- panels
 def panel_producible(ax: Axes, result: SyntheticCurves, legend: bool | str = True) -> None:
-    """(a) S(phi), one line per (alpha, f)."""
+    """(a) S(phi), one line per (alpha, f).
+
+    Parameters
+    ----------
+    ax : matplotlib.axes.Axes
+        Panel to draw into.
+    result : SyntheticCurves
+        Output of `load`.
+    legend : bool or "below", default True
+        True: a legend inside the panel; "below": under it; False: no legend.
+    """
     for (alpha, supplied), (S, _) in result.curves.items():
         ax.plot(COMPLEXITY_GRID, S, color=ALPHA_COLOR[alpha], ls=dict(SUPPLY_STYLES)[supplied])
     ax.set(xlim=(0, 1), ylim=(0, 1.02), xlabel=style.LABEL["phi"], ylabel=style.LABEL["S"])
@@ -110,7 +168,17 @@ def panel_producible(ax: Axes, result: SyntheticCurves, legend: bool | str = Tru
 
 
 def panel_viability(ax: Axes, result: SyntheticCurves, legend: bool | str = True) -> None:
-    """(b) P_grow ~ S^k, one line per (alpha, f)."""
+    """(b) P_grow ~ S^k, one line per (alpha, f).
+
+    Parameters
+    ----------
+    ax : matplotlib.axes.Axes
+        Panel to draw into.
+    result : SyntheticCurves
+        Output of `load`.
+    legend : bool or "below", default True
+        True: a legend inside the panel; "below": under it; False: no legend.
+    """
     for (alpha, supplied), (S, _) in result.curves.items():
         ax.plot(COMPLEXITY_GRID, S ** N_PRECURSORS, color=ALPHA_COLOR[alpha],
                 ls=dict(SUPPLY_STYLES)[supplied])
@@ -121,7 +189,20 @@ def panel_viability(ax: Axes, result: SyntheticCurves, legend: bool | str = True
 
 
 def panel_map(ax: Axes, result: SyntheticCurves) -> QuadMesh:
-    """(c) S over (phi, f) for alpha = MAP_ALPHA; returns the mesh for the colorbar."""
+    """(c) S over (phi, f) for alpha = MAP_ALPHA; returns the mesh for the colorbar.
+
+    Parameters
+    ----------
+    ax : matplotlib.axes.Axes
+        Panel to draw into.
+    result : SyntheticCurves
+        Output of `load`.
+
+    Returns
+    -------
+    QuadMesh
+        The heat map, for the colorbar.
+    """
     mesh = ax.pcolormesh(MAP_COMPLEXITY_GRID, MAP_SUPPLY_GRID, result.producible_map,
                          shading="auto", cmap=style.SEQ_CMAP, vmin=0, vmax=1, rasterized=True)
     ax.set(xlabel=style.LABEL["phi"], ylabel=style.LABEL["f"])
@@ -130,7 +211,20 @@ def panel_map(ax: Axes, result: SyntheticCurves) -> QuadMesh:
 
 
 def plot(axes, legend: bool | str = "below") -> tuple[SyntheticCurves, QuadMesh]:
-    """Draw the three panels into a row of axes. Returns the results and the map's mesh."""
+    """Draw the three panels into a row of axes. Returns the results and the map's mesh.
+
+    Parameters
+    ----------
+    axes : array of matplotlib.axes.Axes
+        Axes to draw into, laid out as `make` does.
+    legend : bool or "below", default 'below'
+        True: a legend inside the panel; "below": under it; False: no legend.
+
+    Returns
+    -------
+    tuple[SyntheticCurves, QuadMesh]
+        The results drawn.
+    """
     result = load()
     panel_producible(axes[0], result, legend)
     panel_viability(axes[1], result, legend)
@@ -139,7 +233,18 @@ def plot(axes, legend: bool | str = "below") -> tuple[SyntheticCurves, QuadMesh]
 
 
 def make(target: str = "paper") -> Figure:
-    """The full figure, with panel letters and the colorbar of (c)."""
+    """The full figure, with panel letters and the colorbar of (c).
+
+    Parameters
+    ----------
+    target : str, default 'paper'
+        Style target for `style.use` and `style.size` ("paper").
+
+    Returns
+    -------
+    Figure
+        The figure, not yet saved (see `main`).
+    """
     style.use(target)
     fig, axes = plt.subplots(1, 3, figsize=style.size("paper_full", aspect=0.36),
                              layout="constrained")
@@ -151,7 +256,13 @@ def make(target: str = "paper") -> Figure:
 
 
 def summary() -> dict[str, float | None]:
-    """phi_c (steepest S, None = no interior jump) and S(phi=1) for each (alpha, f)."""
+    """phi_c (steepest S, None = no interior jump) and S(phi=1) for each (alpha, f).
+
+    Returns
+    -------
+    dict[str, float | None]
+        Caption numbers, keyed as in values.json without the figure prefix.
+    """
     out = {}
     for (alpha, supplied), (S, phi_c) in load().curves.items():
         key = f"alpha{alpha:g}_f{supplied:g}"

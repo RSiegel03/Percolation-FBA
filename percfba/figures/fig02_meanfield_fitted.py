@@ -64,11 +64,29 @@ class FittedCurves:
 
 
 def inputs() -> list[Path]:
+    """Data files the figure reads.
+
+    Returns
+    -------
+    list[Path]
+        Data files the figure reads; `paths.data` raises if one is missing.
+    """
     return [paths.data(f"meanfield_inputs_{model_id}.npz") for model_id in MODELS]
 
 
 def load(model_id: str) -> FittedCurves:
-    """Fixed-point curves and the (phi, f) map for one model ("textbook" or "iML1515")."""
+    """Fixed-point curves and the (phi, f) map for one model ("textbook" or "iML1515").
+
+    Parameters
+    ----------
+    model_id : str
+        "textbook" or "iML1515".
+
+    Returns
+    -------
+    FittedCurves
+        The figure's data for one model, read from the data folder.
+    """
     data = np.load(paths.data(f"meanfield_inputs_{model_id}.npz"))
     substrate_pmf, producer_pmf = data["sub_pmf"], data["zipf_prod_pmf"]
     f_supplied = float(data["f_supplied"])
@@ -90,7 +108,18 @@ def load(model_id: str) -> FittedCurves:
 
 
 def report(result: FittedCurves) -> str:
-    """Zipf fit, then S and S^k at phi = 1 for each f and both substrate pmfs."""
+    """Zipf fit, then S and S^k at phi = 1 for each f and both substrate pmfs.
+
+    Parameters
+    ----------
+    result : FittedCurves
+        Output of `load`.
+
+    Returns
+    -------
+    str
+        Multi-line text that `main` prints.
+    """
     k = result.n_precursors
     lines = [f"{result.model_id}: alpha = {result.zipf_alpha:.2f} +/- {result.zipf_alpha_se:.2f} (SE), "
              f"n = {result.zipf_n}, p0 = {result.zipf_p0:.3f}, k = {k}, "
@@ -107,12 +136,26 @@ def report(result: FittedCurves) -> str:
 
 # ---------------------------------------------------------------- legends
 def pmf_handles() -> list[Line2D]:
+    """Legend entries for the pmf panel.
+
+    Returns
+    -------
+    list[Line2D]
+        Legend handles.
+    """
     return [Line2D([], [], color=MODEL_PMF_COLOR, label="model substrate pmf"),
             Line2D([], [], color=SYNTHETIC_PMF_COLOR, label="synthetic substrate pmf"),
             Line2D([], [], **EMPIRICAL_PMF_STYLE, label="empirical producer pmf")]
 
 
 def supply_handles() -> list[Line2D]:
+    """Legend entries: one line style per supplied fraction f.
+
+    Returns
+    -------
+    list[Line2D]
+        Legend handles.
+    """
     labels = ["$f$ = 0.05", "$f$ = 0.10", r"Glucose Min. Medium ($f_{\rm supplied}$)"]
     return [Line2D([], [], color="0.25", ls=ls, label=label)
             for ls, label in zip(SUPPLY_LINESTYLES, labels)]
@@ -120,7 +163,17 @@ def supply_handles() -> list[Line2D]:
 
 # ---------------------------------------------------------------- panels
 def panel_producible(ax: Axes, result: FittedCurves, legend: bool | str = True) -> None:
-    """(a) S(phi) with the model's and the synthetic substrate pmf."""
+    """(a) S(phi) with the model's and the synthetic substrate pmf.
+
+    Parameters
+    ----------
+    ax : matplotlib.axes.Axes
+        Panel to draw into.
+    result : FittedCurves
+        Output of `load`.
+    legend : bool or "below", default True
+        True: a legend inside the panel; "below": under it; False: no legend.
+    """
     for supplied, ls in result.supply_styles:
         S, S_syn = result.curves[supplied]
         ax.plot(COMPLEXITY_GRID, S_syn, color=SYNTHETIC_PMF_COLOR, ls=ls)
@@ -136,7 +189,17 @@ def panel_producible(ax: Axes, result: FittedCurves, legend: bool | str = True) 
 
 
 def panel_viability(ax: Axes, result: FittedCurves, legend: bool | str = True) -> None:
-    """(b) P_grow ~ S^k on a symlog axis."""
+    """(b) P_grow ~ S^k on a symlog axis.
+
+    Parameters
+    ----------
+    ax : matplotlib.axes.Axes
+        Panel to draw into.
+    result : FittedCurves
+        Output of `load`.
+    legend : bool or "below", default True
+        True: a legend inside the panel; "below": under it; False: no legend.
+    """
     k = result.n_precursors
     for supplied, ls in result.supply_styles:
         S, S_syn = result.curves[supplied]
@@ -151,7 +214,20 @@ def panel_viability(ax: Axes, result: FittedCurves, legend: bool | str = True) -
 
 
 def panel_map(ax: Axes, result: FittedCurves) -> QuadMesh:
-    """(c) S over (phi, f) with the complete medium marked; returns the mesh for the colorbar."""
+    """(c) S over (phi, f) with the complete medium marked; returns the mesh for the colorbar.
+
+    Parameters
+    ----------
+    ax : matplotlib.axes.Axes
+        Panel to draw into.
+    result : FittedCurves
+        Output of `load`.
+
+    Returns
+    -------
+    QuadMesh
+        The heat map, for the colorbar.
+    """
     mesh = ax.pcolormesh(MAP_COMPLEXITY_GRID, MAP_SUPPLY_GRID, result.producible_map,
                          shading="auto", cmap=style.SEQ_CMAP, vmin=0, vmax=1, rasterized=True)
     ax.axhline(result.f_supplied, color="w", ls="--", lw=0.8)
@@ -169,6 +245,20 @@ def plot(axes, models: list[str] = MODELS,
 
     legend="below": legends under columns (a), (b) on the bottom row only.
     legend=True: a legend inside each line panel.
+
+    Parameters
+    ----------
+    axes : array of matplotlib.axes.Axes
+        Axes to draw into, laid out as `make` does.
+    models : list of str, default MODELS
+        Model ids, one row each.
+    legend : bool or "below", default 'below'
+        True: a legend inside the panel; "below": under it; False: no legend.
+
+    Returns
+    -------
+    tuple[list[FittedCurves], QuadMesh]
+        The results drawn.
     """
     results, last = [], len(models) - 1
     for row, model_id in enumerate(models):
@@ -182,7 +272,18 @@ def plot(axes, models: list[str] = MODELS,
 
 
 def make(target: str = "paper") -> Figure:
-    """The full figure, with row headers, panel letters and one colorbar."""
+    """The full figure, with row headers, panel letters and one colorbar.
+
+    Parameters
+    ----------
+    target : str, default 'paper'
+        Style target for `style.use` and `style.size` ("paper").
+
+    Returns
+    -------
+    Figure
+        The figure, not yet saved (see `main`).
+    """
     style.use(target)
     fig, axes = plt.subplots(2, 3, figsize=style.size("paper_full", aspect=0.66),
                              layout="constrained")
@@ -198,7 +299,13 @@ def make(target: str = "paper") -> Figure:
 
 
 def summary() -> dict[str, float | int]:
-    """Zipf fit and S, S^k at phi = 1 for each f, per model."""
+    """Zipf fit and S, S^k at phi = 1 for each f, per model.
+
+    Returns
+    -------
+    dict[str, float | int]
+        Caption numbers, keyed as in values.json without the figure prefix.
+    """
     out = {}
     for model_id in MODELS:
         result, slug = load(model_id), style.MODEL_SLUG[model_id]
