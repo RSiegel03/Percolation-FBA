@@ -120,5 +120,5 @@ figA3_growth_rate:
   inputs: [data/mu_textbook.npz, data/mu_iML1515_zoomed.npz, data/mu_richness_textbook.npz, data/mu_richness_iML1515.npz, data/mu_joint_textbook.npz, data/mu_joint_iML1515_zoomed.npz]   # python -m percfba.run mu [--along richness|joint]
   outputs: [out/paper/figA3_growth_rate.pdf, out/paper/figA3_growth_rate.png]
   replaces: []   # new; the complexity mu-bar used to be in fig03 (d)/(h)
-  used_in: {}    # not in the paper yet
+  used_in: {paper: fig:growth_rate}   # appendix (D8)
   size: paper_full
