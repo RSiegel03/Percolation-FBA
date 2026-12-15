@@ -76,3 +76,8 @@ reactions are not more central than the rest (mean percentile 0.53–0.55 vs 0.5
 values.json +32 keys (group `essential`); text in `paper_edits.md` §12a.
 
 **Docs site**: `mkdocs gh-deploy` done by Ryan (gh-pages deployed); no longer open.
+
+**D7 resolved (2026-12-14, Ryan: "rerun the BiGG copy")**: 347d84a re-ran `random-structure --model iML1515
+--layout --force` in M3/Gurobi. Real network unchanged; randomized seed 0 now SCC 90.0 %, source 1.9 %,
+reach 96.1 %, 73 stuck, 61 of 66 precursors (5 missing; ecModels had 65 of 66). fig07, fig00 (iML layout)
+and 9 fig07 values regenerated; the R9 baseline moved with them. Every iML1515 result now uses BiGG.

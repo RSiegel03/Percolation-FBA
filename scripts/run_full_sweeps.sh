@@ -90,8 +90,8 @@ random() (
     run random-structure_textbook  random-structure --model textbook     # D3, exact path lengths
     run random-structure_iML1515   random-structure --model iML1515      # D3, 200 path sources
     run random-ensemble_both       random-ensemble  --model both --force # seeds 0..999 -> random_ensemble_1000.npz
-    # fig07 layout (seed 0, ~2 min). Not run: D9 keeps the cached ecModels seed-0 file. Under BiGG (D7)
-    # seed 0 gives SCC 90.0 / source 1.9 / reach 96.1 % / 73 stuck. Uncomment to replace it:
+    # fig07 layout (seed 0, ~2 min, FBA precursor check). Re-run from BiGG on 2026-12-14 (D7, 347d84a):
+    # SCC 90.0 / source 1.9 / reach 96.1 % / 73 stuck / 61 of 66 precursors. Already in data/:
     # run random-structure-layout_iML1515 random-structure --model iML1515 --layout --force
 )
 
